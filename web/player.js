@@ -1,6 +1,7 @@
 'use strict';
 
 const symbols={
+ close:'<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
  back:'<path d="M21 12H3m8-8-8 8 8 8"/>',
  play:'<path class="solid" d="M6 4a1 1 0 0 1 1.5-.87l13 8a1 1 0 0 1 0 1.74l-13 8A1 1 0 0 1 6 20Z"/>',
  pause:'<rect class="solid" x="5" y="4" width="5" height="16" rx="1.2"/><rect class="solid" x="14" y="4" width="5" height="16" rx="1.2"/>',

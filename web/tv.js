@@ -467,7 +467,7 @@ function openStreams(){
  if(loading)return;
  const overlay=document.createElement('div');overlay.id='streams';
  const heading=current.disk?'Choose local file':'Choose stream';
- overlay.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+heading+'"><div class="streamHeading"><h2>'+heading+'</h2><button data-close aria-label="Close">×</button></div><div id="qualities"></div><div id="streamList"></div><footer><span>← → Quality &nbsp; · &nbsp; ↑ ↓ Browse &nbsp; · &nbsp; OK Select</span><b></b></footer></section>';
+ overlay.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+heading+'"><div class="streamHeading"><h2>'+heading+'</h2><button data-close aria-label="Close">'+icon('close')+'</button></div><div id="qualities"></div><div id="streamList"></div><footer><span>← → Quality &nbsp; · &nbsp; ↑ ↓ Browse &nbsp; · &nbsp; OK Select</span><b></b></footer></section>';
  overlay.insertAdjacentHTML('afterbegin','<aside id="streamChecks" aria-live="polite"></aside>');
  app.appendChild(overlay);
  const filters=['All','4K','1080p','720p','Other'].filter(q=>q==='All'||info.labels.some(s=>s.quality===q));
@@ -552,7 +552,7 @@ function openTrackMenu(key){
  clearPointer();
  const control=$('#'+key),list=info.trackChoices[key];
  const overlay=document.createElement('div');overlay.id='trackDialog';
- overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="trackHeading"><div class="streamHeading"><h2 id="trackHeading">'+(key==='audio'?'Audio':'Subtitles')+'</h2><button aria-label="Close" data-close>×</button></div><div class="trackList">'+list.map(t=>{
+ overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="trackHeading"><div class="streamHeading"><h2 id="trackHeading">'+(key==='audio'?'Audio':'Subtitles')+'</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div class="trackList">'+list.map(t=>{
   const selected=t.Index===Number(control.value);
   return '<button data-index="'+Number(t.Index)+'" aria-pressed="'+selected+'">'+escapeHTML(trackName(t))+(selected?icon('check'):'')+'</button>'
  }).join('')+'</div></section>';

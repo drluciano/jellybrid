@@ -20,6 +20,26 @@ async function fixture(r){
  if(path.includes('PlaybackInfo'))json={MediaSources:media};
  return r.fulfill({json,headers})
 }
+async function checkCloseButton(p,selector){
+ const button=p.locator(selector);
+ await button.waitFor();
+ for(const state of ['idle','hover','focus']){
+  if(state==='hover')await button.hover();
+  if(state==='focus')await button.focus();
+  const result=await button.evaluate(el=>{
+   const path=el.querySelector('svg path');
+   if(!path)return {missing:true};
+   const b=el.getBoundingClientRect(),ink=path.getBoundingClientRect();
+   return {dx:ink.x+ink.width/2-b.x-b.width/2,dy:ink.y+ink.height/2-b.y-b.height/2,
+    square:Math.abs(b.width-b.height),width:ink.width,height:ink.height,label:el.getAttribute('aria-label')}
+  });
+  assert(result.label==='Close'&&result.square<1&&result.width>=10&&result.height>=10&&
+   Math.abs(result.dx)<0.6&&Math.abs(result.dy)<0.6,
+   JSON.stringify({selector,state,viewport:p.viewportSize(),result}))
+ }
+ await button.click();
+ await button.waitFor({state:'hidden'})
+}
 async function check(p,name,selectors,center=[]){
  await p.waitForTimeout(360);
  const errors=await p.evaluate(({selectors,center})=>{
@@ -66,7 +86,7 @@ async function check(p,name,selectors,center=[]){
   assert(await p.locator('#source').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));
   await p.click('#source');await p.waitForSelector('#streamChecks h2');
   await check(p,'04-streams',['#streamChecks','#qualities','#streamList button','#streams section']);
-  await p.keyboard.press('Escape');
+  await checkCloseButton(p,'#streams [data-close]');
   await p.setViewportSize({width:740,height:360});
   await p.evaluate(()=>{
    reset('player',playerView(current));document.body.classList.add('playing');
@@ -79,10 +99,18 @@ async function check(p,name,selectors,center=[]){
   await p.setViewportSize({width:320,height:568});
   await p.evaluate(()=>openConnect('party'));
   await check(p,'06-party',['.connectTitle','.joinRow','#connection section'],['#connection section']);
+  await checkCloseButton(p,'#connection [data-do=close]');
+  for(const viewport of [{width:740,height:360},{width:1440,height:900}]){
+   await p.setViewportSize(viewport);
+   await p.evaluate(()=>openConnect('party'));
+   await checkCloseButton(p,'#connection [data-do=close]')
+  }
   const tv=await b.newPage({viewport:{width:1280,height:720},userAgent:'Mozilla/5.0 (Web0S; LG SmartTV)'});
   await tv.route('**/*',fixture);await tv.goto('http://127.0.0.1:8099/');await sign(tv);
   await tv.keyboard.press('g');await tv.waitForSelector('#tiles .poster');
   await check(tv,'07-grid',['#tabs','#tabs button:last-child','#tiles .poster'],['header nav']);
+  await tv.evaluate(()=>openConnect('party'));
+  await checkCloseButton(tv,'#connection [data-do=close]');
   console.log(JSON.stringify(issues));if(!process.env.BASELINE)assert.deepEqual(issues,[])
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

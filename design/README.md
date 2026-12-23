@@ -54,7 +54,7 @@ Use fixture profiles and the same viewport for both captures. `npm run test:layo
 | Resume an episode or movie | 320 × 640 · Phone | The heading wraps to its natural height and the heart stays anchored at the top. Scroll down for source and track settings. Bottom navigation has a reserved inset. |
 | Compare versions | 320 × 640 · Phone | Use two levels of information. Quality and size come first, followed by wrapping format and track information. The checks remain visible below the list. |
 | Control playback | 740 × 360 · Landscape | Reserve a separate top line and bottom inset. Audio, subtitle and fullscreen targets have a 44 px minimum. The player here uses a fixed layout fixture. |
-| Join Watch Together | 320 × 568 · Phone | Match both edge targets at 44 px and center the heading between them. The code input can shrink without pushing Join past the edge. |
+| Join Watch Together | 320 × 568 · Phone | Use matching 44 px targets and center the heading between them. Place the SVG strokes at the center of the close button. Test at rest, on hover and on focus. Keep Join visible. |
 | Navigate the TV grid | 1280 × 720 · TV simulation | Anchor the navigation to the screen midpoint. Keep the account label bounded and make tabs scroll if they outgrow the row. Confirm actual webOS text metrics on hardware. |
 
 Keep Quick Connect sign-in, phone remote pairing and Watch Together separate. Pairing grants remote control. Party guests use their own media access. Each person’s favorites and progress depend on their media server accounts.

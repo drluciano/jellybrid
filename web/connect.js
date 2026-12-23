@@ -101,7 +101,7 @@ function openConnect(mode,code){
   }
   body+=button(link.owner?(mode==='party'?'End party':'Stop pairing'):'Disconnect','end',mode,'class="danger"')
  }
- section.innerHTML='<div class="connectTitle">'+(mode?button(icon('back'),'menu','','aria-label="Connect menu"'):'')+'<h2>'+heading+'</h2>'+button('×','close','','aria-label="Close"')+'</div>'+body;
+ section.innerHTML='<div class="connectTitle">'+(mode?button(icon('back'),'menu','','aria-label="Connect menu"'):'')+'<h2>'+heading+'</h2>'+button(icon('close'),'close','','aria-label="Close"')+'</div>'+body;
  if($('#remoteSeek'))$('#remoteSeek').onchange=e=>sendLink(link,{type:'control',action:'seek',time:Number(e.target.value)});
  if(link)refreshPanel(link);
  focus(code?$('[data-do=join]'):section.querySelector('.emphasis,[data-do=view],[data-cmd=ok]')||section.querySelector('[data-do=close]'))

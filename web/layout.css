@@ -13,6 +13,9 @@ html{--mint:var(--jb-state-primary);--soft:var(--jb-text-soft);background:var(--
 .web #connection :is(.connectTitle button,[data-cmd]),.web .streamHeading button{display:flex;justify-content:center;align-items:center;line-height:1}
 .web .railControls button,.web .streamHeading button,.web #connection .connectTitle button{border-radius:50%}
 .web #connection .connectTitle h2{line-height:1.2;min-width:0}
+/* Center the visible strokes on the target independently of the platform font. */
+#connection .connectTitle button,.streamHeading button{display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+#connection .connectTitle button svg,.streamHeading button svg{display:block;flex:none;width:1.45rem;height:1.45rem;margin:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;pointer-events:none}
 .web .connectTitle{gap:var(--jb-space-8)}
 .web #connection .connectTitle [data-do=menu]{margin-right:0}
 .web #connection .joinRow input{width:0;min-width:0}
