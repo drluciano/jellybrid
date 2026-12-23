@@ -1,0 +1,255 @@
+/* Shared navigation and artwork. Keep the TV's viewport and focus window intact. */
+header nav,.navButton,.heroAction,.railControls{display:flex;align-items:center}
+header nav{padding:.25rem;background:#0c1929ca;border:1px solid #ffffff18;border-radius:4rem}
+header nav .navButton,header nav .navButton:last-child,header .navButton.active{border:0;border-radius:3rem;margin:0;padding:.6rem 1rem;font-size:.87rem}
+header .navButton.active{background:#213b45;color:var(--mint)}
+header .navButton svg,.heroAction svg,.railControls svg,.episodeStatus svg{width:1.26em;height:1.26em;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linejoin:round;stroke-linecap:round;flex:none}
+header .navButton svg{margin-right:.5em}
+header .navButton span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header>.navButton:last-child{border-radius:3rem;background:#17283a;color:#eff9ff;padding:.65rem 1rem}
+header>.navButton:last-child svg{color:var(--mint)}
+header>.navButton:last-child:focus svg,header>.navButton:last-child.pointed svg{color:inherit}
+header .brand{margin-right:2rem}
+header button[data-action=connect].connectedNow{color:var(--mint)}
+.wide .cover{height:12.2vw}
+.tv .wide{height:38vh}
+.cardMeta{display:block;font-size:.82rem;color:var(--soft);margin-top:.23rem;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#hero h1{font-weight:750;letter-spacing:-.042em}
+#art:after{background:linear-gradient(90deg,#070e18 0%,#070e18 20%,rgba(7,14,24,.79) 42%,rgba(7,14,24,.15) 76%),linear-gradient(0deg,#070e18 0%,rgba(7,14,24,.86) 15%,rgba(7,14,24,.5) 32%,transparent 70%,rgba(7,14,24,.54) 100%)}
+.credits{margin-top:2rem;max-width:90vw}
+.credits:empty{display:none}
+.credits>p{font-size:.94rem;margin-top:.35em}
+.credits>p strong{display:inline-block;min-width:8em;color:#fff}
+.credits h2{margin-top:1.7rem}
+.cast{display:flex;overflow:auto;padding:0 0 1rem;scrollbar-width:thin}
+.cast>div{width:7.4rem;flex:none;text-align:center;margin-right:1rem}
+.cast i{position:relative;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-style:normal;overflow:hidden;border-radius:50%;width:5.3rem;height:5.3rem;margin:0 auto .75rem;background:#192d3e}
+.cast img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.cast b,.cast p{font-size:.86rem;overflow-wrap:anywhere}
+.cast p{font-size:.78rem;margin-top:.2em}
+.episode .still{flex:none;position:relative;width:6.8rem;height:3.85rem;border-radius:.4rem;background:#091321;overflow:hidden;margin-right:.9rem}
+.still img{width:100%;height:100%;object-fit:cover}
+.episode .episodeTitle{flex:1;min-width:0}
+.episodeTitle em{display:block;font-size:.82em;font-weight:400;font-style:normal;margin-top:.38rem;opacity:.82;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.episodeStatus{display:flex;align-items:center}
+.episodeStatus svg{margin-right:.35rem}
+.episodeTools{display:flex;align-items:center;flex-wrap:wrap;margin-top:.85rem}
+.episodeTools button,.autoPref{font-size:.88rem;margin-right:.65rem}
+.episodeTools .played{color:var(--mint)}
+#cinema #episodePrompt{position:absolute;right:4.8vw;bottom:9%;z-index:2;display:flex;align-items:center;background:#08131fee;border:1px solid #ffffff38;border-radius:1rem;padding:.55rem;max-width:91vw}
+#cinema.showControls #episodePrompt{bottom:28%}
+#cinema.choosing #episodePrompt{display:none}
+#cinema #episodePrompt button{font-size:1rem;padding:.7rem 1.1rem;white-space:nowrap}
+#cinema #episodePrompt button:first-child{background:#f5fcff;color:#071322;overflow:hidden;display:block;text-overflow:ellipsis}
+#cinema #episodePrompt button:focus,#cinema #episodePrompt button.pointed{background:var(--mint);color:#071322}
+#cinema #topline .extra{background:#0c1d2fe0;padding:.72rem;margin-left:.65rem}
+#topline #now{flex:1}
+#cinema #topline .extra.pointed,body:not(.usingCursor) #cinema .navmode #topline .extra:focus{background:var(--mint);color:#071322}
+.web{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:clamp(15px,1.1vw,22px);color-scheme:dark;--gutter:4.7vw;--head:5.45rem;--gap:1.1vw;--cols:7}
+.web #app{height:100vh;height:100dvh}
+.web header{position:fixed;height:var(--head);padding:0 var(--gutter);background:linear-gradient(#060d18ea,transparent);transition:background .2s}
+.web #app:not(.webHome) header,.web #app.scrolled header{background:#070e18f5;border-bottom:1px solid #ffffff0d}
+.web header nav{position:absolute;left:50%;transform:translateX(-50%)}
+.web #app.webHome{overflow-y:auto;overflow-x:hidden;scroll-padding-top:var(--head);scrollbar-width:thin;scrollbar-color:#374e5b transparent}
+.web .webHome #art{height:clamp(31rem,74vh,54rem)}
+.web .backdrop{width:87%;object-position:55% 24%}
+.web #art:after{background:linear-gradient(90deg,#070e18 0%,#070e18 13%,rgba(7,14,24,.76) 37%,rgba(7,14,24,.04) 82%),linear-gradient(0deg,#070e18 0%,#070e18e6 16%,#070e180f 65%,#070e1880 100%)}
+.web #hero{width:66vw;padding:calc(var(--head) + 1rem) var(--gutter) 1.7rem;height:clamp(26rem,55vh,40rem);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.web #hero>*{flex-shrink:0;max-width:100%}
+.web #hero h1{font-size:clamp(2.5rem,4.6vw,4.2rem);line-height:1.06;margin:.7rem 0 .38rem;padding-bottom:.05em}
+.web #hero .facts,.web .page .facts{font-size:.95rem;letter-spacing:.01em;color:#ebf6ff}
+.web #hero .desc{max-width:min(44vw,40rem);font-size:1rem;line-height:1.5;max-height:3em}
+.heroAction{background:#ebfbfa;color:#091623;border-radius:3rem;font-size:.93rem;margin-top:1.35rem;padding:.78rem 1.2rem}
+.heroAction svg{margin-left:.5rem}
+.web #shelves{margin:0 0 4rem;min-height:10rem}
+.web .shelf{height:auto;margin-bottom:1.65rem}
+.web .shelf h2{font-size:1.38rem;margin:0 var(--gutter) .3rem;height:2.55rem}
+.web .railControls{margin-left:auto}
+.web .railControls button{margin-left:.5rem;padding:0;display:grid;place-items:center;width:2.2rem;height:2.2rem;background:#ffffff12;border:1px solid #ffffff17;border-radius:50%}
+.web .rail{overflow:auto hidden;scrollbar-width:none;scroll-padding-inline:var(--gutter);will-change:auto;padding:.55rem var(--gutter);gap:var(--gap);overscroll-behavior-x:contain}
+.web .rail::-webkit-scrollbar,.web #tabs::-webkit-scrollbar{display:none}
+.web .poster{margin:0;flex:0 0 calc((100% - (var(--cols) - 1)*var(--gap))/var(--cols));align-self:start;scroll-margin-block:1rem}
+.web .cover,.web #tiles .cover{width:100%;height:auto;aspect-ratio:2/3;border:1px solid #ffffff12;border-radius:.72rem}
+.web .wide{--cols:4}
+.web .wide .cover{aspect-ratio:16/9}
+.web .caption,.web #tiles .caption{font-size:.94rem;letter-spacing:-.012em;margin:.65em 0 0;font-weight:600}
+.web .cardMeta{font-size:.86rem;font-weight:400}
+.web .remaining{font-size:.8rem}
+.web .collection{height:100%;padding:calc(var(--head) + .65rem) var(--gutter) 0;display:flex;flex-direction:column}
+.web #tabs{justify-content:start;overflow:auto hidden;padding:.4rem .3rem;scrollbar-width:none;flex:none}
+.web #tabs button{font-size:.95rem;padding:.68rem .95rem;flex:none}
+.web #gridCount{margin:.25rem 0;font-size:.9rem}
+.web #window{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;height:auto;padding:1rem var(--gutter) 5rem;margin:0 calc(-1 * var(--gutter));scrollbar-width:thin;scroll-padding:1rem}
+.web #tiles{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:1.7rem var(--gap)}
+.web #tiles .poster{position:relative;width:100%}
+.web #tiles>p,.web #tiles>.ghosts{grid-column:1/-1}
+.web #app .page{padding:calc(var(--head) + 2.6rem) var(--gutter) 6rem;scroll-padding-top:calc(var(--head) + 1.5rem)}
+.web .page h1{font-size:clamp(2.25rem,4.3vw,4.3rem)}
+.web .page .desc{max-width:min(42rem,58vw);font-size:1.05rem;line-height:1.56}
+.web .desc.expandable{cursor:pointer}
+.web .desc.expanded{-webkit-line-clamp:unset}
+.web .choices{width:min(54rem,100%)}
+.web .watch{max-width:68rem}
+.web .watchActions{flex:0 0 32%;margin-right:2.5rem}
+.web .setting{min-height:3.65rem}
+.web #account{max-width:100%}
+.web .auth{overflow-y:auto}
+.web .auth .brand{font-size:1.65rem}
+.web .setupModes button{border:1px solid #b4eef01f}
+.web .setupModes .remoteSetup:not(:focus):not(.pointed){background:transparent;border:0;padding:.5rem 0;color:var(--mint);font-size:.93rem;justify-content:center}
+.web .webHome:has(.shelf) #hero{isolation:isolate}
+.web #app.webHome .poster img{pointer-events:none}
+.web .poster .bar{min-width:0}
+.web #streamList button[aria-pressed=true]{background:#1e394a}
+.web #streamList button:focus small{color:#e0edf7}
+.web body.playing #status{max-width:90vw}
+.web .login,.web .setupBody{max-width:78rem;margin:clamp(2rem,12vh,12rem) auto 0;gap:3rem}
+.web .panel .code{font-size:clamp(2.3rem,4.2vw,4.8rem)}
+.web #streamList{overflow-y:auto;min-height:0;padding:0 .3rem;scroll-padding:.3rem;scrollbar-width:thin}
+.web #streamList button{height:auto;min-height:4.65rem;margin:.6rem 0}
+.web #streams section{width:60%;padding:2rem}
+.web #streamChecks{width:40%;padding:2.5rem;overflow-y:auto}
+.web .trackList,.web #picker,.web #subtitleEditor .stylePanel{overflow-y:auto}
+.web #trackDialog section{width:min(35rem,100%)}
+.web #picker{width:min(26rem,90vw);max-height:64%;bottom:19%}
+.web #subtitleEditor .stylePanel{width:max(26rem,40%);max-width:100%}
+.web #subtitleEditor .delayPanel{max-width:94vw}
+.web #seek{touch-action:none}
+.web #app:has(#streams),.web #app:has(#trackDialog),.web #app:has(#subtitleEditor){overflow:hidden}
+.web #app:has(#streams) .page,.web #app:has(#trackDialog) .page{overflow:hidden}
+.web .webHome:has(.shelf) #hero .eyebrow{font-size:.79rem}
+@media(max-width:1100px){
+ .web{--cols:5;--gap:1.5vw}
+ .web .wide{--cols:3}
+ .web header .navButton{padding:.7rem}
+ .web header .brand{font-size:1.25rem}
+ .web #streamList b{width:3.4rem;margin-right:.65rem}
+ .web #streamList span+span{width:5rem}
+}
+@media(max-width:860px){
+ .web{--cols:4;--gap:2vw;--head:4.6rem}
+ .web .wide{--cols:2}
+ .web header .navButton span{display:none}
+ .web header .navButton svg{margin:0;width:1.36rem;height:1.36rem}
+ .web header nav .navButton,.web header nav .navButton:last-child,.web header>.navButton:last-child{padding:.75rem}
+ .web .page .desc{max-width:82vw}
+ .web .watchActions{margin-right:1rem}
+ .web #hero{width:85vw}
+ .web #hero .desc{max-width:60vw}
+ .web #streams section{padding:1.3rem}
+ .web #streamChecks{padding:1.2rem}
+ .web .checkTitle{margin-bottom:1rem}
+ .web #streamChecks h2{font-size:1.4rem}
+ .web .checkRow span,.web .checkRow strong{font-size:.95rem}
+ .web .checkRow b{margin-left:.3rem}
+ .web #qualities button{font-size:.86rem;padding:.45rem .7rem}
+}
+@media(max-width:700px){
+ .web{--cols:3;--gap:3vw;--gutter:4.5vw;--head:4rem;font-size:16px}
+ .web .wide{--cols:1.36}
+ .web header nav{position:fixed;bottom:0;left:0;right:0;transform:none;border:0;border-top:1px solid #ffffff19;border-radius:0;padding:.4rem .6rem max(.45rem,env(safe-area-inset-bottom));background:#0a1523fa;justify-content:space-around}
+ .web header nav .navButton,.web header nav .navButton:last-child{flex-direction:column;padding:.35rem .7rem;font-size:.7rem;min-width:19vw;background:transparent}
+ .web header nav .navButton svg{margin-bottom:.23rem}
+ .web header .navButton span{display:block}
+ .web header>.navButton:last-child{font-size:.85rem;max-width:40vw;padding:.45rem .8rem}
+ .web header>.navButton:last-child svg{margin-right:.45rem}
+ .web header button.pageBack{font-size:.85rem;padding:.55rem .8rem}
+ .web #app .page{padding-top:calc(var(--head) + 1rem);padding-bottom:8rem;scroll-padding-bottom:6rem}
+ .web #shelves{margin-bottom:7rem}
+ .web .shelf{margin-bottom:.9rem}
+ .web .shelf h2{font-size:1.17rem;margin-bottom:0}
+ .web .shelf h2 .viewAll{margin-left:auto;font-size:.8rem;background:transparent;padding-right:0}
+ .web .railControls{display:none}
+ .web .rail{padding-block:.45rem}
+ .web .caption,.web #tiles .caption{font-size:.85rem}
+ .web .cardMeta{font-size:.78rem}
+ .web .webHome #art{height:30rem}
+ .web .backdrop{width:100%;object-position:60% 20%}
+ .web #art:after{background:linear-gradient(0deg,#070e18 0%,#070e18e8 21%,#070e188a 54%,#070e1811 85%,#070e1899),linear-gradient(90deg,#070e1870,transparent)}
+ .web #hero{height:26rem;padding-top:6rem;width:100%;justify-content:flex-end;padding-bottom:1.4rem}
+ .web #hero h1{font-size:2.32rem}
+ .web #hero .desc{max-width:100%;font-size:.94rem}
+ .web #hero .facts,.web .page .facts{font-size:.88rem}
+ .web .heroAction{margin-top:.95rem;font-size:.88rem}
+ .web .page h1{font-size:2rem;max-width:100%;-webkit-line-clamp:3}
+ .web .page .facts{max-width:100%;white-space:normal;line-height:1.6}
+ .web .page .desc{font-size:.96rem;max-width:100%}
+ .web #favorite{font-size:0;padding:.7rem;margin-left:.5rem}
+ .web #favorite svg{width:1.45rem;height:1.45rem;margin:0}
+ .web .watch{display:block;margin-top:1rem}
+ .web .watchActions{margin:0 0 1rem}
+ .web .setting{font-size:.91rem}
+ .web .setting strong{font-size:.88rem}
+ .web #options{margin-top:1rem}
+ .web .episode{white-space:normal;padding:.7rem;flex-wrap:wrap}
+ .web .episode .still{width:4rem;height:3rem;margin-right:.55rem}
+ .web .episode .episodeTitle{font-size:.85rem}
+ .web .episode .episodeStatus{margin-left:.4rem;max-width:5rem;text-align:right;font-size:.75rem}
+ .web .episodeTools button{margin:.35rem .45rem 0 0;font-size:.82rem;padding:.65rem}
+ .web #season{max-width:100%}
+ .web #find{flex-wrap:nowrap}
+ .web #find input{min-width:0;flex:1}
+ .web .collection{padding-bottom:4.65rem}
+ .web .auth{padding:1.6rem var(--gutter) 2rem}
+ .web .login,.web .setupBody{display:block;margin-top:clamp(2rem,8vh,5rem)}
+ .web .login>div:first-child,.web .setupIntro,.web .setupModes,.web .panel{width:100%}
+ .web .auth h1{font-size:2.3rem}
+ .web .login p{max-width:none;margin:.5rem 0 1rem}
+ .web .panel,.web .setupModes{margin-top:1.75rem}
+ .web .panel{padding:1.2rem}
+ .web .setupModes button{padding:1rem}
+ .web .setupModes strong{font-size:1.14rem}
+ .web .setupModes small{font-size:.9rem}
+ .web .connected{font-size:.75rem}
+ .web #streams{flex-direction:column-reverse}
+ .web #streams section,.web #streamChecks{width:100%;padding:1rem;box-shadow:none}
+ .web #streams section{flex:1;min-height:0;padding-bottom:.5rem}
+ .web #streamChecks{flex:none;max-height:31vh;display:block;padding:.7rem 1.25rem}
+ .web #streamChecks .checkTitle,.web #streamChecks .eyebrow,.web #streams footer span{display:none}
+ .web #streamChecks h2{margin:0 0 .5rem;font-size:1.08rem}
+ .web .checkRow{min-height:1.85rem}
+ .web .checkRow span,.web .checkRow strong{font-size:.84rem}
+ .web .checkRow b{font-size:.72rem}
+ .web #streamChecks p{font-size:.78rem;min-height:0;margin-top:.45rem}
+ .web .streamHeading h2{font-size:1.34rem}
+ .web #qualities{margin:.8rem 0;display:flex;overflow:auto;flex:none}
+ .web #streamList button{padding:.6rem;font-size:.86rem}
+ .web #streamList small{font-size:.75rem}
+ .web #streamList button b{font-size:.77rem}
+ .web #streamList span+span{font-size:.77rem;width:4.6rem}
+ .web #streamList i{width:1rem}
+ .web #streams footer{font-size:.74rem;justify-content:flex-end}
+ .web #trackDialog section{padding:1.5rem 1rem}
+ .web #subtitleEditor .stylePanel{width:100%;top:23%;padding:1.1rem}
+ .web #sampleStage{width:100%;height:23%}
+ .web #subtitleEditor [data-pref] span{padding-left:.5rem}
+ .web #subtitleEditor [data-pref] b{width:2.2rem}
+ .web #cinema{font-size:.88rem}
+ .web #now h2{font-size:1.05rem}
+ .web #topline{top:2rem}
+ .web #topline #leave{margin-right:.6rem;width:2.65rem;height:2.65rem}
+ .web #transport #toggle{width:4.3rem;height:4.3rem;margin:0 1rem}
+ .web #lower{bottom:3%}
+ .web #format,.web #tips{display:none}
+ .web #soundbuttons{margin:auto}
+ .web #soundbuttons button{margin:0 .18rem;padding:.7rem;font-size:.84rem}
+ .web #soundbuttons svg{margin-right:.3rem}
+ .web #seek{margin:0 .8rem}
+ .web #timeline{font-size:.85rem}
+ .web #bubble{font-size:.88rem}
+ .web #cinema #episodePrompt button{padding:.65rem .75rem;font-size:.9rem}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .web #topline{top:3vh}
+ .web #transport #toggle{width:3.6rem;height:3.6rem}
+ .web #lower{bottom:1vh}
+ .web #bottomline{margin-top:0}
+ .web #cinema.showControls #episodePrompt{bottom:33%}
+ .web #streamChecks{justify-content:flex-start}
+ .web .checkTitle{display:none}
+ .web #streams section{padding:.8rem}
+ .web #qualities{margin:.45rem 0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .web #hero h1,.web .page{animation:appear .22s ease-out}
+}

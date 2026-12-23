@@ -1,0 +1,14 @@
+{
+  "id": "com.jellybrid.tv",
+  "version": "0.1.1",
+  "vendor": "Jellybrid",
+  "type": "web",
+  "requiredACG": [],
+  "main": "index.html",
+  "title": "Jellybrid",
+  "icon": "icon.png",
+  "largeIcon": "large.png",
+  "iconColor": "#071322",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

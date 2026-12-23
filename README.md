@@ -1,0 +1,118 @@
+# Jellybrid
+
+A self-hosted media client for web browsers and LG webOS. Browse local Jellyfin libraries alongside Remux streams, resume playback across devices, pair a phone as a remote, or watch in sync with another screen.
+
+## Run with Docker Compose
+
+Bring an existing Jellyfin server, Remux server, or both. Each viewer signs in to the servers they use. The stack runs the web client and an in-memory WebSocket relay for Connect. It does not install media servers, provision users or proxy video.
+
+```sh
+git clone https://github.com/drluciano/jellybrid.git
+cd jellybrid
+cp .env.example .env
+docker compose up -d --build --wait
+```
+
+Open [Jellybrid on this computer](http://localhost:8099/) and select a library. Check the containers with `docker compose ps` and the web server at [the health endpoint](http://localhost:8099/health). No Node installation is required on the Docker host.
+
+### Use a phone, another computer or an LG TV
+
+The default bind is loopback only. On a trusted home network, edit `.env` and run the Compose command again. If your server resolves as `media.home.arpa`, use `http://media.home.arpa:8099` as the origin and open that exact address on every device.
+
+| Setting | What to use |
+| --- | --- |
+| `BIND_ADDRESS` | The Docker host's LAN IPv4 address. Defaults to `127.0.0.1`. |
+| `JELLYBRID_PORT` | Host port, normally `8099`. Include a nonstandard port in the origin. |
+| `JELLYBRID_ORIGIN` | The exact browser origin with scheme, host and port, without a path or trailing slash. Connect checks this against the browser's WebSocket origin. |
+| `JELLYFIN_URL` | Optional HTTP(S) origin accessible to viewers. Blank uses the browser hostname and scheme with port `8096`. |
+| `REMUX_URL` | Same format, default port `8097`. |
+
+Use DNS names or IPv4 addresses that resolve on **each client**. Container names, credentials, URL paths and query strings do not belong in these values. Check that the media servers allow requests from the Jellybrid origin. A browser loading an HTTPS page also needs compatible HTTPS media URLs.
+
+For Remux discovery, configure the four library names **Trending Movies**, **Trending Shows**, **New Movies** and **New Shows** in Remux. Their membership and availability rules come from that server. Jellyfin supplies indexed movies and series visible to the signed-in user.
+
+**Network and privacy** — The sample uses plain HTTP. Keep it on a trusted network. It provides no public access gateway. Server addresses are visible to clients. Sign-ins are stored in the browser or TV profile. Keep `.env`, session data, media URLs and pairing keys private. Use a separate media account for each person who wants separate favorites and progress.
+
+To update a clean checkout, run `git pull --ff-only` followed by `docker compose up -d --build --wait`. Restarting the relay ends existing rooms. Use `docker compose down` to stop this stack.
+
+## First launch
+
+Choose **Both**, **Local files**, or **Streaming**. For each server, open its signed-in client on a phone or computer, choose Quick Connect from the profile menu, and enter the TV code. Password sign-in is also available. Jellybrid reuses existing sign-ins. You can change modes later under **Account > Library setup**. Signing out clears both accounts on the TV.
+
+- **Local files** uses Jellyfin for My Movies and My Shows, including custom media. Files must be indexed as movies or series and visible to your Jellyfin user. No provider ID is required.
+- **Streaming** uses Remux for Trending Movies, Trending Shows, New Movies and New Shows.
+- **Both** combines those shelves, search results, Favorites and Continue Watching. Jellybrid matches titles using provider IDs, then checks season and episode numbers. Unmatched local titles stay local. Extended episodes and alternate cuts keep their own Jellyfin items.
+
+The app routes each playback, subtitle and progress request to the server that owns the item.
+
+## Using the app
+
+On a computer or phone, open your Jellybrid address in a browser and sign in. The desktop layout uses native scrolling, sideways swipes and shelf arrows. Phones use bottom navigation and a three-column grid. Browser playback can use the server's H.264/AAC HLS output through the locally hosted hls.js library. A server capable of converting the source is required for incompatible formats.
+
+On LG, each shelf has a View all button. Press Left at the first poster, then OK, or press the remote's yellow key (G on a keyboard) from a shelf. The grid shows seven posters per row. Press Up from its first row to select another library. Back returns to the shelf. Returning from a title preserves the selected poster.
+
+Use **Favorites** in the top bar for saved movies and shows. Press Up from Play, Resume or the season selector to reach the heart next to the title. OK toggles it on or off for the signed-in profile. The Favorites grid can show all saved titles, movies, or shows.
+
+**Local file** opens in Jellyfin. A single file has no stream picker. When Jellyfin reports multiple versions, use the file selector. A playback error leaves the local item selected. Episodes marked **Streaming only** stay in the season list. Choose a Remux stream before playback. Availability depends on what each server lists and whether their episode numbering agrees.
+
+Use the directional pad to browse. Up from the first populated shelf opens the navigation bar. The upper-left Back button and the remote Back key return to the previous screen. On a series, Left and Right change seasons and Down enters the episode list.
+
+Turn the Magic Remote wheel anywhere on Home to move between shelves. In a grid it moves by row. In a list or menu it moves between entries without activating them. Use the arrows or pointer to move across a shelf.
+
+Title details start on Play or Resume. Press OK to watch, Down for Start over when available, or Right for stream settings. Move vertically between Stream, Audio and Subtitles. OK opens a list, Back cancels, and Left from a settings row returns to playback actions. In the stream list, Left and Right filter quality. Pause on a result for a track check. In Account, signing out requires confirmation.
+
+**Remove from Continue Watching** appears under **Start over** for a saved movie or episode. Confirming clears that item's resume position across clients for the current profile on the corresponding server. It leaves the file, favorite and watched status alone. This action is also available if the release is no longer playable.
+
+During playback OK pauses or resumes. Left and Right preview a seek in ten-second steps. The bubble shows the destination and the signed change from the original position. OK commits and Back cancels. With the Magic Remote you can click or drag the timeline and release to jump. Down focuses Audio, then Right selects Subtitles. Use Up and Down in a track menu, OK to select or Back to dismiss. If a device cannot switch a track directly the app may request a new HLS stream at the current position. Some subtitles require server conversion.
+
+### Watching shows
+
+Next Up uses each server's queue. Episode pages include watched status, a link to the season and an autoplay switch saved for that browser or TV profile. Autoplay waits eight seconds at the end. Cancel to stop. A missing local episode in Both mode opens the stream picker. In the player, use the next episode icon at the top or press Up to reach a displayed intro skip button. Intro, recap and credit prompts depend on media segments or labeled chapter boundaries for the selected episode.
+
+### Connect
+
+- **Phone remote** — On the TV choose Connect → Phone remote → Pair a phone to this screen. In the player, the screen icon in the upper right opens Connect. Scan the QR code on your phone and tap Join. You can also use the remote option on the sign-in screen or enter the eight digits under Phone remote. The phone needs network access and the invite, with no media sign-in required. Use the directional pad for TV navigation, including track menus. Disconnect ends phone control. Choose Stop pairing on the host to revoke the code.
+- **Watch Together** — Start a video, open Connect in the player and choose Watch Together → Start a watch party. Guests can scan the QR code, open the invite link or use Connect → Watch Together and enter the code. Sign in to the corresponding server, select Watch along and choose a matching version if prompted. The host can switch between shared and host-only playback controls. Chat and reactions are available in the party panel. Leaving the host player ends the party.
+- Each participant must have access to the same item on the same server. Different edits can drift. Each screen gets its own media stream. Progress follows the signed-in accounts. The LAN relay forwards title, IDs, timing, control events, participant names and messages. Invites grant access, so share them only with trusted people. The relay has no public port or persistent store. Unpaired remote codes last five minutes, active sessions last at most twelve hours, and relay restarts end sessions.
+
+### Subtitles
+
+Open **Account → Subtitle settings**, or **Subtitles → Subtitle settings** during playback. Left and Right change the preview. The color, size, vertical position, background opacity, edge and weight are saved automatically for this profile on this TV. Choose Restore defaults to undo appearance changes.
+
+With a delivered text track playing, open **Subtitles → Subtitle delay**. Each adjustment moves the captions by 0.1 seconds. Press Left for earlier captions if they appear late, or Right for later captions if they appear early. You can also click Earlier or Later. Back keeps the adjustment. Reset to zero restores the original timing. Each offset applies to that source and subtitle track until you leave playback. Captions drawn by the TV or burned into the picture are outside Jellybrid's timing and appearance controls.
+
+The UI keeps a limited window of posters around focus and delays backdrop requests during rapid scrolling. The client prefers compatible English audio tracks and lists WebVTT delivery URLs when supplied. The media server and TV determine actual playback capabilities. No forced bitrate reduction or guaranteed HDR format is implied.
+
+## LG webOS launcher
+
+Use a TV with Developer Mode enabled and a paired webOS CLI device. The launcher opens the same hosted client as the browser. Package it with the LAN origin reachable from your TV. Replace the example hostname and device alias. These PowerShell commands assume Node.js 24, Edge and the LG webOS CLI on PATH.
+
+```powershell
+npm.cmd ci
+npm.cmd run vendor
+$env:JELLYBRID_ORIGIN = 'http://media.home.arpa:8099'
+npm.cmd run package
+ares-install.cmd -d my-tv dist/com.jellybrid.tv_0.1.1_all.ipk
+ares-launch.cmd -d my-tv com.jellybrid.tv
+```
+
+Keep Developer Mode active. Frontend changes are available after refreshing or reopening the client. Rebuild the launcher when changing the origin, icon or launcher code. The generated package contains the configured address. Keep it private.
+
+## Development and verification
+
+Use Node.js 24 and run `npm ci` and `npm run vendor` before local testing. The web client serves hls.js and qrcode-generator locally. The relay uses ws. Their upstream licenses apply. See the [design system and review guide](design/README.md) for component contracts, token generation and regression coverage.
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Token consistency, color pairs, syntax, onboarding, libraries, TV navigation, playback controls, captions, favorites and progress in headless Edge. |
+| `npm run test:layout` | Seven fixture layouts in Edge. Inspect the captures in `dist/design`. |
+| `node node_modules/playwright-core/cli.js install firefox` | Installs the Firefox binary for browser tests. |
+| `npm run test:browser` | With FFmpeg on PATH, plays a generated HLS clip and exercises the relay with two isolated browser sessions. |
+
+Set `BROWSER=chrome` for the TV simulation on Chrome or `TEST_EDGE=1` for the browser test on Edge. For the optional TV playback fixture, supply a 120-second MP4 as `dist/clip.mp4`. Without it the media request exercises the error path. To test an existing deployment, set `TEST_DEPLOYED=1`, set `JELLYBRID_ORIGIN` to its exact address, and set `JELLYFIN_URL` if using a custom backend. The browser test uses simulated media responses and a real relay.
+
+Before a TV release, use a known title at original quality. Check the television's HDR indicator, audio track changes, captions, seeking, resume, an episode and the remote wheel. Browser simulations cannot validate the television's decoder.
+
+## License
+
+Jellybrid is available under the [MIT License](LICENSE). Third-party components retain their own licenses.

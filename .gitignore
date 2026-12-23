@@ -1,0 +1,13 @@
+node_modules/
+dist/
+web/vendor/
+relay/
+.env
+.env.*
+!.env.example
+launcher/*.png
+*.ipk
+*.log
+*.pem
+*.key
+.DS_Store

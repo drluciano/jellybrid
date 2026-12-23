@@ -1,0 +1,13 @@
+*
+!package.json
+!package-lock.json
+!vendor.cjs
+!tokens.cjs
+!design/
+design/*
+!design/tokens.json
+!rooms.cjs
+!nginx.conf
+!configure.sh
+!web/
+web/vendor/

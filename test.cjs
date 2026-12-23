@@ -1,0 +1,506 @@
+const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('node:assert/strict');
+fs.mkdirSync('dist',{recursive:true});
+const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movies','New Shows'];
+(async()=>{
+ const b=await chromium.launch({channel:process.env.BROWSER||'msedge'});
+ try{
+ const p=await b.newPage({viewport:{width:1280,height:720},userAgent:'Mozilla/5.0 (Web0S; LG SmartTV) JellybridTest'});p.setDefaultTimeout(3800);
+ async function audit(step){
+  if(!process.env.JB_AUDIT)return;
+  const dir='dist/audit/'+process.env.JB_AUDIT;
+  fs.mkdirSync(dir,{recursive:true});
+  await p.waitForTimeout(300);
+  await p.screenshot({path:dir+'/'+step+'.png'})
+ }
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await require('./icons.cjs')(p);
+ const movie={Id:'movie',Type:'Movie',Name:'Winter Tide',ProductionYear:2026,Overview:'On the far edge of the coast, a lighthouse keeper discovers a message from the future.',Genres:['Drama','Adventure'],CommunityRating:8.1};
+ const show={...movie,Id:'show',Type:'Series',Name:'The Long Road'};
+ let progress=false,stopped=0,checks=[],holdCheck,holdPlay,removals=[],noSources=false;
+ const favorites=new Set();
+ let failSave=false;
+ let checkLibrary=false,fileUnavailable=false;
+ const localId='11111111111111111111111111111111',sourceRequests=[],network=[],localHearts=new Set();
+ await p.route('**/*',async r=>{
+  const url=new URL(r.request().url()),path=url.pathname;
+  if(url.origin==='http://test.local')return r.fulfill({path:'web/'+(path==='/'?'index.html':path.slice(1))});
+  let json={};const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'*','Access-Control-Allow-Headers':'*'};
+  if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204});
+  const disk=url.port==='8096';
+  network.push({port:url.port,path,wrong:(r.request().headers().authorization||'').includes(disk?'Token="mock"':'Token="jf-token"')||url.searchParams.get('api_key')===(disk?'mock':'jf-token')});
+  if(path.includes('Backdrop'))return r.fulfill({headers,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="white"/></svg>'});
+  if(path.includes('Images'))return r.fulfill({headers,path:'web/jellybrid.svg'});
+  if(path.includes('Initiate'))json={Code:'482319',Secret:'test'};
+  if(path.includes('AuthenticateByName')||path.includes('AuthenticateWithQuickConnect'))json=disk?{AccessToken:'jf-token',User:{Id:'localUser',Name:'Local'}}:{AccessToken:'mock',User:{Id:'a',Name:'Test'}};
+  if(disk&&path==='/QuickConnect/Connect')json={Authenticated:true};
+  if(disk&&path.startsWith('/UserFavoriteItems/')){
+   const item=path.split('/')[2];
+   if(r.request().method()==='POST')localHearts.add(item);else localHearts.delete(item);
+   return r.fulfill({headers,json:{IsFavorite:localHearts.has(item)}})
+  }
+  if(path==='/UserViews')json={Items:names.map((Name,i)=>({Name,Id:String(i)}))};
+  if(!disk&&path==='/Sessions/Playing/Stopped')stopped=r.request().postDataJSON().PositionTicks;
+  if(disk&&path==='/UserItems/Resume')json={Items:[]};
+  if(path.endsWith('/UserData')&&r.request().postDataJSON().IsFavorite!=null){
+   if(failSave)return r.fulfill({status:500,headers});
+   const id=path.split('/')[2],value=r.request().postDataJSON().IsFavorite;
+   if(value)favorites.add(id);else favorites.delete(id);
+   return r.fulfill({headers,json:{IsFavorite:value}})
+  }
+  if(path==='/UserItems/movie/UserData'){
+   removals.push(r.request().postDataJSON());
+   if(removals.length===1)return r.fulfill({status:503,headers});
+   stopped=0;json={PlaybackPositionTicks:0}
+  }
+  if(path.endsWith('/Items/Resume'))json={Items:stopped?[{...movie,Type:'Episode',SeriesId:'show',SeriesName:show.Name,ParentIndexNumber:2,IndexNumber:1,RunTimeTicks:120e7,UserData:{PlaybackPositionTicks:stopped}}]:[]};
+  if(path==='/Items')json={Items:Array(32).fill(Number(url.searchParams.get('ParentId'))%2?show:movie),TotalRecordCount:32};
+  if(path==='/Items'&&url.searchParams.get('Filters')==='IsFavorite'){
+   const Items=[movie,show].filter(x=>favorites.has(x.Id)&&url.searchParams.get('IncludeItemTypes').includes(x.Type)).map(x=>({...x,UserData:{IsFavorite:true}}));
+   json={Items,TotalRecordCount:Items.length}
+  }
+  if(checkLibrary&&path==='/Items'&&disk){
+   const Items=[{...movie,Id:'diskmovie',Name:'Private movie'},{...show,Id:'localshow',ProviderIds:{Imdb:'tt123'}},{...show,Id:'custom',Name:'Winter Tide Recut'}]
+    .filter(x=>url.searchParams.get('IncludeItemTypes').includes(x.Type)&&(!url.searchParams.has('Filters')||localHearts.has(x.Id)))
+    .map(x=>({...x,UserData:{IsFavorite:localHearts.has(x.Id)}}));
+   json={Items,TotalRecordCount:Items.length}
+  }
+  if(checkLibrary&&path==='/Items'&&url.searchParams.has('AnyProviderIdEquals'))json={Items:[{...show,ProviderIds:{Imdb:'tt123'}}],TotalRecordCount:1};
+  if(path.endsWith('/Seasons'))json={Items:[{Name:'Season 1',Id:'s'}]};
+  if(path.endsWith('/Episodes'))json={Items:[{...movie,Type:'Episode',ParentIndexNumber:1,IndexNumber:1}]};
+  if(checkLibrary&&path.endsWith('/Seasons'))json.Items=[{Id:disk?'local-season':'remote-season',Name:'Season 1',IndexNumber:1}];
+  if(checkLibrary&&path.endsWith('/Episodes'))json.Items=disk?[{...json.Items[0],Id:'diskepisode'}]:[{...json.Items[0],Id:'episode'},{...json.Items[0],Id:'stream-episode',IndexNumber:2}];
+  if(path.endsWith('/PlaybackInfo'))json={PlaySessionId:'ps',MediaSources:[{Id:'s',Name:'4K HDR',SupportsDirectPlay:true,MediaStreams:[{Type:'Audio',Codec:'ac3',Index:0,Language:'rus',IsDefault:true},{Type:'Audio',Codec:'dts',Index:1,Language:'eng',Channels:6},{Type:'Audio',Codec:'eac3',Index:2,Language:'eng',Channels:6},{Type:'Subtitle',Index:3,Codec:'srt',Language:'en-US'}]}]};
+  if(json.MediaSources){
+   if(checkLibrary){
+    const data=r.request().postDataJSON();
+    sourceRequests.push(url.port);
+    if(disk){
+     const local={...json.MediaSources[0],Id:localId,Name:'On disk',Path:'/media/tv/example.mkv',MediaStreams:[{Type:'Audio',Index:1,Language:'eng',Codec:'aac'}]};
+     if(!fileUnavailable)json.MediaSources=[local];
+     return r.fulfill({headers,json})
+    }
+   }
+   for(let i=1;i<=26;i++)json.MediaSources.push({Id:'source'+i,Name:'🔥 '+(i>18?'1080p':'4K UHD')+' 🎬 Winter Tide (2026) 🎥 '+(i<4?'BluRay REMUX':'WEB-DL')+' 📺 '+(i%2?'DV | HDR10':'HDR10+')+' | 10bit HEVC DD+ | Atmos 5.1 📦 '+(72-i*2)+'.6 GB 📊 '+(68-i*2)+'.8 Mbps StremThru Ready (AD) Comet'});
+   json.MediaSources[0].Name=json.MediaSources[1].Name.replace('70.6','71.6').replace('66.8','67.8').replace('Comet','Torrentio')
+   json.MediaSources[2].MediaStreams=[{Type:'Audio',Language:'rus',Codec:'ac3',Index:1},{Type:'Data',Language:'eng',Codec:'srt',Index:2}];
+   json.MediaSources[1].Remux={Source:'filename_guess'};
+   json.MediaSources[1].MediaStreams=[{Type:'Audio',Codec:'ac3',Index:1}];
+   if(r.request().postDataJSON().IsPlayback===false&&url.searchParams.has('MediaSourceId')){
+    const id=url.searchParams.get('MediaSourceId');checks.push(id);
+    if(holdCheck)await holdCheck;
+    json.MediaSources=[{...json.MediaSources[0],Id:id==='source3'?'alternate':id,Remux:{Source:'ffprobe'}}]
+   }
+   if(r.request().postDataJSON().IsPlayback){
+    if(holdPlay)await holdPlay;
+    const replacement=json.MediaSources[0];
+    replacement.Id='replacement';
+    replacement.MediaStreams.forEach(t=>t.Index+=5);
+    json.MediaSources=[replacement]
+   }
+  }
+  if(noSources&&json.MediaSources)json.MediaSources=[];
+  if(path.endsWith('/Stream.vtt'))return r.fulfill({headers,contentType:'text/vtt',body:'WEBVTT\n\n00:00:00.000 --> 00:01:12.050\nSubtitle test\n\n00:01:12.050 --> 00:01:12.900\nNext line\n\n00:01:12.500 --> 00:01:13.000\nOverlap\n\n00:01:13.000 --> 00:01:55.000\nSubtitle test\n'});
+  if(path.endsWith('/stream')||path.endsWith('/fixture.mp4')){
+   if(path.endsWith('/stream'))progress=url.searchParams.get('Static')==='true';
+   if(!fs.existsSync('dist/clip.mp4'))return r.fulfill({status:404,headers});
+   const file=fs.readFileSync('dist/clip.mp4'),range=r.request().headers.range;
+   const start=range?Number(range.split('=')[1].split('-')[0]):0;
+   headers['Accept-Ranges']='bytes';
+   if(range)headers['Content-Range']='bytes '+start+'-'+(file.length-1)+'/'+file.length;
+   return r.fulfill({headers,status:range?206:200,contentType:'video/mp4',body:file.subarray(start)})
+  }
+  await r.fulfill({headers,json})
+ });
+ // Edge can't decode HLS here. Verify the requested route, then play our MP4 fixture.
+ await p.addInitScript(()=>{
+  const descriptor=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');
+  Object.defineProperty(HTMLMediaElement.prototype,'src',{...descriptor,set(value){
+   this.dataset.request=value;
+   descriptor.set.call(this,value.replace('/master.m3u8','/fixture.mp4'))
+  }})
+ });
+ await p.goto('http://test.local/');
+ assert.deepEqual(await p.evaluate(()=>{
+  const list=[{Language:'rus',Codec:'aac',Index:1},{Language:'eng',Codec:'truehd',Index:2}];
+  const subs=[{Language:'eng',Codec:'srt',IsForced:true,Index:3},{Language:'eng',Codec:'srt',Index:4}];
+  return [preferredTrack(list,{},false,1).Index,preferredTrack(list,{AudioLanguagePreference:'ru'},false,2).Index,
+   preferredTrack(subs,{},true,3).Index,!!preferredTrack(subs,{SubtitleMode:'None'},true),
+   !!preferredTrack(subs,{SubtitleLanguagePreference:'es'},true)]
+ }),[2,1,4,false,false]);
+ assert.deepEqual(await p.evaluate(()=>{
+  const item={Id:'test-item'},disk='11111111111111111111111111111111';
+  const remote={Id:'remote',IsRemote:false,Protocol:'File',Remux:{ProviderInfo:{source:'AIOStreams'}}};
+  const local={Id:item.Id,Path:'/remux/11111111-1111-1111-1111-111111111111/release',Remux:{ProviderInfo:{source:'DAS Movies'}}};
+  const marked={...local,local:true,Id:disk};
+  let refused=false;
+  try{resolvedSource({MediaSources:[remote]},marked)}catch(_){refused=true}
+  return [remoteSource(local),remoteSource(remote),marked.local,refused]
+ }),[false,true,true,true]);
+ assert.deepEqual(await p.evaluate(()=>{
+  const a={Type:'Series',Name:'Winter Tide',ProviderIds:{Imdb:'tt1230001'}};
+  const b={...a,ProviderIds:{Imdb:'tt1230002'}};
+  const seasons=mergeSeasons([{Id:'l',IndexNumber:2},{Id:'extra',Name:'Extended'}],[{Id:'remote',IndexNumber:2},{Id:'s1',IndexNumber:1}]);
+  const ep={ParentIndexNumber:2,IndexNumber:1};
+  const episodes=mergeEpisodes([{...ep,Id:'l1'},{...ep,Id:'cut'}],[{...ep,Id:'r1'},{...ep,IndexNumber:2,Id:'r2'}]);
+  return [!!matchingTitle(a,[b]),seasons.map(s=>s.Id),episodes.map(x=>[x.Id,!!x.disk,!!x.streamingOnly])]
+ }),[false,['s1','l','extra'],[['l1',true,false],['cut',true,false],['r2',false,true]]]);
+ await p.waitForSelector('.setupModes button:focus');await audit('00-setup');
+ await p.click('[data-action="mode:stream"]');
+ await p.getByText('482 319').waitFor();await p.screenshot({path:'dist/sign-in.png'});
+ await audit('01-connect');
+ await p.getByText('Use a password').click();await p.fill('[name=user]','test');await p.fill('[name=pw]','test');
+ await p.click('button[type=submit]');await p.waitForSelector('.poster:focus');await p.waitForTimeout(350);
+ await p.screenshot({path:'dist/home-test.png'});
+ await audit('02-home');
+ assert(await p.locator('.brand img').evaluate(img=>img.src.endsWith('/jellybrid.svg')&&img.naturalWidth>0));
+ assert(await p.evaluate(()=>document.querySelector('.caption').getBoundingClientRect().bottom<document.querySelector('#row1 h2').getBoundingClientRect().top));
+ const key=k=>p.keyboard.press(k);
+ const value=selector=>p.locator(selector).evaluate(el=>el.value);
+ const focused=async selector=>assert(await p.locator(selector+':focus').count(),selector+' should have focus');
+ async function wheel(delta,selector){
+  await p.mouse.wheel(0,delta);
+  await p.waitForSelector(selector+':focus')
+ }
+ async function hover(selector){
+  await p.hover(selector);
+  await p.waitForSelector(selector+'.pointed');
+ }
+ async function spinning(selector){
+  const ring=p.locator(selector+' .activityRing');
+  await ring.waitFor();
+  const first=await ring.evaluate(el=>getComputedStyle(el).transform);
+  await p.waitForTimeout(125);
+  assert.notEqual(await ring.evaluate(el=>getComputedStyle(el).transform),first);
+  assert(await ring.evaluate(el=>{
+   const box=el.getBoundingClientRect(),line=el.parentElement.getBoundingClientRect();
+   return Math.abs(box.y+box.height/2-line.y-line.height/2)<1
+  }));
+ }
+ await hover('header [data-action=search]');
+ await hover('#row0 .viewAll');
+ await hover('#row0 [data-n="2"]');
+ assert(await p.locator('#row0 [data-n="2"] .cover').evaluate(el=>getComputedStyle(el).boxShadow!=='none'));
+ assert(await p.locator('#row0 [data-n="0"] .cover').evaluate(el=>getComputedStyle(el).boxShadow==='none'));
+ await focused('#row0 [data-n="0"]');
+ await wheel(120,'#row1 [data-n="0"]');
+ await p.mouse.move(20,20);
+ await wheel(-120,'#row0 [data-n="0"]');
+ await p.evaluate(()=>{
+  const turn=()=>window.dispatchEvent(Object.assign(new Event('mousewheel',{cancelable:true}),{wheelDelta:-120}));
+  turn();window.dispatchEvent(new WheelEvent('wheel',{deltaY:120,cancelable:true}))
+ });
+ await focused('#row1 [data-n="0"]');
+ await wheel(-120,'#row0 [data-n="0"]');
+ await key('ArrowLeft');await key('Enter');await p.waitForSelector('#tiles .poster:focus');
+ await hover('#tabs [data-action="grid:1"]');
+ await hover('#tiles [data-n="4"]');
+ await wheel(120,'#tiles [data-n="7"]');await wheel(-120,'#tiles [data-n="0"]');
+ await key('ArrowLeft');await focused('#tiles [data-n="0"]');
+ for(let i=0;i<7;i++)await key('ArrowRight');
+ await focused('#tiles [data-n="6"]');
+ for(let i=0;i<6;i++)await key('ArrowLeft');
+ await key('ArrowDown');await key('ArrowDown');await key('ArrowRight');await p.waitForTimeout(300);
+ assert.equal(await p.locator('#tiles .poster:focus').getAttribute('data-n'),'15');
+ await p.screenshot({path:'dist/grid-test.png'});
+ await audit('03-grid');
+ await key('Enter');await p.waitForSelector('#audio');
+ await audit('04-title');
+ await hover('#source');await hover('#audio');await hover('#sub');
+ assert(await p.locator('#sub').evaluate(el=>getComputedStyle(el).backgroundColor==='rgb(165, 255, 235)'));
+ assert.equal(await p.locator('.primaryPlay').evaluate(el=>getComputedStyle(el).boxShadow),'none');
+ await focused('.primaryPlay');await key('ArrowUp');await focused('#favorite');await key('ArrowUp');await focused('.pageBack');
+ assert.equal(await p.locator('.pointed').count(),0);
+ assert(await p.locator('.pageBack').evaluate(el=>getComputedStyle(el).boxShadow!=='none'));
+ await key('ArrowDown');await focused('.primaryPlay');await key('ArrowRight');await focused('#source');
+ await key('ArrowDown');await focused('#audio');await key('Enter');await focused('[data-index="2"]');
+ await audit('11-tracks');
+ await wheel(-120,'.trackList [data-index="1"]');await wheel(120,'.trackList [data-index="2"]');
+ await hover('#trackDialog [data-close]');
+ await hover('.trackList [data-index="0"]');
+ await key('ArrowUp');await key('Escape');await focused('#audio');assert.equal(await value('#audio'),'2');
+ await key('ArrowDown');await focused('#sub');await key('ArrowLeft');await focused('.primaryPlay');
+ await key('ArrowRight');await key('Enter');await p.waitForTimeout(220);
+ assert.equal(await p.locator('#streamChecks .yes').count(),3);
+ assert.equal(await p.textContent('#streamChecks h2'),'All 3 match');
+ assert.deepEqual(await p.evaluate(()=>{
+  const source={MediaStreams:[{Type:'Audio',Language:'rus'},{Type:'Subtitle',Language:'eng',Codec:'srt',IsForced:false}]};
+  return [filterChecks(source,'1080p','4K',{AudioLanguagePreference:'ru',SubtitleMode:'OnlyForced'}).map(t=>t.ok),
+   filterChecks(source,'1080p','All',{SubtitleMode:'None'}).map(t=>t.ok)]
+ }),[[false,true,false],[true,false]]);
+ await p.screenshot({path:'dist/match-test.png'});
+ await audit('05-streams');
+ await wheel(120,'[data-stream="1"]');await wheel(-120,'[data-stream="0"]');
+ await key('ArrowDown');
+ assert.equal(await p.locator('#streamChecks .unknown').count(),2);
+ await key('ArrowDown');assert.equal(await p.locator('#streamChecks .no').count(),2);
+ let releaseCheck;
+ holdCheck=new Promise(resolve=>{releaseCheck=resolve});
+ await hover('#qualities [data-filter="1"]');
+ await hover('#streamList [data-stream="1"]');
+ await focused('#streamList [data-stream="1"]');
+ await spinning('#streamChecks');
+ await p.screenshot({path:'dist/checking-tracks.png'});
+ releaseCheck();holdCheck=null;
+ await p.waitForFunction(()=>document.querySelectorAll('#streamChecks .yes').length===3);
+ assert.deepEqual(checks,['source1']);
+ await key('ArrowDown');await key('ArrowDown');
+ await p.waitForFunction(()=>document.querySelector('#streamChecks p').textContent.includes('exact release'));
+ assert.equal(await p.locator('#streamChecks .unknown').count(),2);
+ await key('ArrowUp');await key('ArrowUp');
+ assert.equal(await p.locator('#streamChecks .yes').count(),3);
+ assert.deepEqual(checks,['source1','source3']);
+ console.log('PASS: delayed metadata check, cached result, fallback isolation');
+ assert.equal(await p.locator('#streamList button').count(),5);
+ await p.screenshot({path:'dist/streams-test.png'});
+ await key('ArrowRight');await key('ArrowRight');
+ assert.equal(await p.locator('#streamList button:focus').getAttribute('data-stream'),'19');
+ await key('Escape');assert.equal(await value('#audio'),'2');
+ await key('Enter');await key('PageDown');await key('ArrowDown');await key('Enter');
+ assert((await p.textContent('#source')).includes('Stream 7 of 27'));assert.equal(await p.locator('#audio').count(),0);
+ await key('Enter');await key('PageUp');await key('ArrowUp');await key('Enter');
+ assert.equal(await value('#audio'),'2');await key('Escape');
+ console.log('PASS: stream filtering, paging, cancel, source selection and track refresh');
+ assert.equal(await p.locator('#tiles .poster:focus').getAttribute('data-n'),'15');
+ await key('ArrowUp');await key('ArrowUp');await key('ArrowUp');await key('ArrowRight');await key('Enter');
+ await p.waitForSelector('#tiles .poster:focus');assert.equal(await p.locator('#tabs .picked').textContent(),'Trending Shows');
+ await key('Escape');await key('ArrowUp');
+ await p.locator('header button').last().click();await audit('06-account');
+ await wheel(120,'[data-action=subtitleSettings]');await key('Enter');
+ await focused('[data-pref=color]');await key('ArrowRight');
+ await wheel(120,'[data-pref=size]');await key('ArrowRight');
+ await p.click('[data-pref=position] [data-step="1"]');
+ await p.click('[data-pref=background] [data-step="-1"]');
+ await p.click('[data-pref=edge] [data-step="1"]');await key('ArrowRight');
+ await hover('[data-pref=weight]');await key('ArrowDown');await key('ArrowRight');
+ await audit('13-appearance');
+ assert(await p.locator('.styleHint').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight));
+ await key('Escape');await focused('[data-action=subtitleSettings]');
+ assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('captions:a'))),
+  {color:'Yellow',size:'115%',position:'Raised',background:'50%',edge:'Outline',weight:'Bold'});
+ await p.evaluate(()=>profileStyles.clear());
+ assert.equal(await p.evaluate(()=>{auth.user='b';const color=captionStyle().color;auth.user='a';return color}),'White');
+ await key('ArrowDown');await focused('[data-action=setup]');await key('ArrowDown');await focused('[data-action=askLogout]');await key('Enter');await focused('[data-action=cancelLogout]');
+ await audit('12-confirm');
+ await key('Escape');await focused('[data-action=askLogout]');await key('ArrowUp');await key('ArrowUp');await key('ArrowUp');await focused('[data-action=refresh]');await key('Enter');await p.waitForSelector('.poster:focus');
+ for(let i=0;i<16;i++)await key('ArrowRight');
+ assert.equal(await p.locator('.poster:focus').getAttribute('data-n'),'16');
+ await key('ArrowDown');await key('Enter');await p.waitForSelector('#season');await p.waitForSelector('.choice');
+ await audit('07-series');
+ await key('ArrowDown');await key('Enter');await p.waitForSelector('#audio');
+ assert.equal(await value('#audio'),'2');assert.equal(await value('#sub'),'3');
+ let releasePlay;
+ holdPlay=new Promise(resolve=>{releasePlay=resolve});
+ await key('Enter');await spinning('#opening');
+ assert(await p.locator('#opening').evaluate(el=>Math.abs(el.getBoundingClientRect().left+el.offsetWidth/2-innerWidth/2)<1));
+ await p.screenshot({path:'dist/opening-stream.png'});
+ releasePlay();holdPlay=null;
+ await p.waitForSelector('video');await p.waitForTimeout(150);assert.equal(await p.locator('#opening').count(),0);
+ if(fs.existsSync('dist/clip.mp4')){
+  await p.waitForFunction(()=>document.querySelector('video').currentTime>0);
+  await p.waitForFunction(()=>document.querySelector('track')?.readyState===2);
+  assert(await p.locator('video').evaluate(v=>v.dataset.request.includes('master.m3u8')&&v.currentSrc.includes('AudioStreamIndex=7')&&v.currentSrc.includes('MediaSourceId=replacement')&&v.currentSrc.includes('VideoCodec=copy')));
+  assert.equal(await p.locator('#captions:visible').textContent(),'Subtitle test');
+  assert(await p.locator('#captions').evaluate(el=>{
+   const s=getComputedStyle(el);
+   return s.color==='rgb(255, 227, 77)'&&s.backgroundColor==='rgba(0, 0, 0, 0.5)'&&s.fontWeight==='700'&&s.textShadow!=='none'
+  }));
+  for(const control of ['#prev','#next'])assert(await p.locator(control+' svg').evaluate(svg=>{
+   const box=svg.getBBox(),r=svg.getBoundingClientRect(),b=svg.parentNode.getBoundingClientRect();
+   return box.y>1&&box.y+box.height<23&&Math.abs(r.x+r.width/2-b.x-b.width/2)<1&&Math.abs(r.y+r.height/2-b.y-b.height/2)<1
+  }));
+  await key('Space');await p.waitForSelector('#toggle[aria-label=Play]');
+  for(const control of ['#prev','#next','#sound','#subs','#leave','#toggle']){
+   await hover(control);await p.waitForTimeout(170);
+   assert(await p.locator(control).evaluate(el=>getComputedStyle(el).backgroundColor==='rgb(118, 244, 213)'),control);
+  }
+  await hover('#next');await p.waitForTimeout(180);await p.screenshot({path:'dist/seek-hover.png'});
+  await p.mouse.move(5,5);
+  for(const control of ['#prev','#next'])assert(await p.locator(control).evaluate(el=>{
+   const style=getComputedStyle(el);return style.borderTopWidth==='0px'&&style.outlineStyle==='none'&&style.boxShadow==='none'
+  }));
+  console.log('PASS: pointer previews, hover fills, borderless skip controls and animated load states');
+  await key('ArrowRight');await key('ArrowRight');assert((await p.textContent('#bubble')).includes('+00:20'));
+  await key('Escape');assert(await p.locator('video').evaluate(v=>v.currentTime<5));
+  await key('ArrowRight');await key('Enter');
+  assert(await p.locator('video').evaluate(v=>v.currentTime>=10&&v.currentTime<15));
+  const box=await p.locator('#seek').boundingBox();
+  await p.mouse.move(box.x+8,box.y+10);await p.mouse.down();await p.mouse.move(box.x+box.width*.6,box.y+8);
+  await p.screenshot({path:'dist/seek-test.png'});await p.mouse.up();
+  assert(await p.locator('video').evaluate(v=>Math.abs(v.currentTime-72)<1));
+  await p.screenshot({path:'dist/player-test.png'});
+  await audit('08-player');
+  await key('ArrowUp');await focused('#toggle');await key('ArrowUp');await focused('#leave');
+  await key('ArrowDown');await focused('#toggle');await key('ArrowLeft');await focused('#prev');
+  assert.equal(await p.locator('#prev').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+  await key('ArrowRight');await key('ArrowDown');await focused('#seek');
+  await key('ArrowDown');await key('ArrowRight');await key('Enter');
+  await p.waitForSelector('#picker');await audit('14-subtitles');
+  await wheel(-120,'[data-track="-1"]');await wheel(-120,'#editTiming');
+  await key('ArrowUp');await focused('#editStyle');await key('Enter');
+  await p.click('[data-pref=position] [data-step="-1"]');
+  await p.click('[data-pref=position] [data-step="-1"]');
+  assert.equal(await p.getAttribute('#cinema','data-position'),'Top');
+  await audit('15-style-player');
+  await p.click('[data-reset]');await p.click('[data-done]');await focused('#editStyle');
+  assert.equal(await p.getAttribute('#cinema','data-position'),'Bottom');
+  assert.equal(await p.locator('#captions').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+  await key('ArrowDown');await key('Enter');await focused('[data-shift]');
+  assert.equal(await p.locator('[data-shift]').count(),1);
+  const jumpTo=async t=>p.locator('video').evaluate((v,t)=>new Promise(resolve=>{
+   v.addEventListener('seeked',()=>resolve(),{once:true});v.currentTime=t
+  }),t);
+  await jumpTo(72);
+  await key('ArrowLeft');assert.equal(await p.textContent('#captions'),'Next line');
+  await key('ArrowRight');assert.equal(await p.textContent('#captions'),'Subtitle test');
+  await key('ArrowRight');await jumpTo(72.1);assert.equal(await p.textContent('#captions'),'Subtitle test');
+  await jumpTo(72.7);assert.equal(await p.textContent('#captions'),'Next line\nOverlap');
+  await p.click('[data-shift] [data-step="-1"]');
+  assert.equal(await p.textContent('.delayTitle strong'),'0.0 s');
+  await p.click('[data-shift] [data-step="1"]');
+  assert.equal(await p.textContent('.delayTitle strong'),'+0.1 s later');
+  for(let i=0;i<10;i++)await key('ArrowLeft');
+  assert.equal(await p.textContent('.delayTitle strong'),'−0.9 s earlier');
+  await audit('16-delay');await key('Escape');await focused('#editTiming');
+  await key('Enter');assert.equal(await p.textContent('.delayTitle strong'),'−0.9 s earlier');
+  await jumpTo(70.85);await key('Space');
+  await p.waitForFunction(()=>document.querySelector('#captions').textContent==='Next line');
+  await key('Space');
+  assert(await p.locator('video').evaluate(v=>v.paused&&v.currentTime>=71.14&&v.currentTime<72));
+  await p.click('[data-reset]');await jumpTo(72);
+  await p.click('[data-done]');await wheel(120,'[data-track="-1"]');await key('Enter');
+  console.log('PASS: profile styles, in-player preview, earlier/later cues, overlap, seek and reset');
+  await p.waitForFunction(()=>!document.querySelector('track'));
+  await key('Enter');await key('ArrowDown');await key('Enter');
+  await p.waitForFunction(()=>document.querySelector('track')?.readyState===2);
+  await key('ArrowLeft');await key('Enter');await p.waitForSelector('#picker');
+  await p.screenshot({path:'dist/audio-test.png'});await key('ArrowUp');await key('ArrowUp');await key('Enter');
+  await p.waitForFunction(()=>document.querySelector('video').currentSrc.includes('AudioStreamIndex=5')&&document.querySelector('video').currentTime>71);
+  await key('Enter');await key('ArrowDown');await key('ArrowDown');await key('Enter');
+  await p.waitForFunction(()=>document.querySelector('video').currentSrc.includes('AudioStreamIndex=7')&&document.querySelector('video').currentTime>71);
+  assert.equal(await p.locator('#captions:visible').textContent(),'Subtitle test');
+  await key('Space');await p.waitForSelector('#toggle[aria-label=Pause]');
+  console.log('PASS: real video, play state, preview, cancel, seek, drag, captions, audio fallback and position');
+ }
+ await key('Escape');await p.waitForSelector('#audio');await key('Escape');await p.waitForSelector('.choice:focus');await key('Escape');await p.waitForSelector('.poster:focus');
+ if(fs.existsSync('dist/clip.mp4')){
+  await p.waitForSelector('#row0 .remaining');assert((await p.textContent('#row0 h2')).includes('Continue Watching'));
+  assert.equal(await p.textContent('#row0 .remaining'),'1 min left');
+  await key('Enter');await p.waitForSelector('[data-action=resume]:focus');
+  await audit('09-resume');
+  assert.equal(await p.textContent('[data-action=play]'),'Start over');
+  await key('ArrowDown');await focused('.restart');await key('ArrowUp');await focused('.primaryPlay');
+  await key('ArrowDown');await key('ArrowDown');await focused('.removeResume');await key('Enter');
+  await focused('#trackDialog [data-close]');await audit('17-remove');
+  await key('Escape');await focused('.removeResume');assert.equal(removals.length,0);
+  await key('Enter');await key('ArrowDown');await key('Enter');
+  await p.getByText('Retry',{exact:true}).waitFor();await key('Escape');
+  assert(stopped>0);await key('ArrowUp');await key('ArrowUp');await focused('.primaryPlay');
+  await key('ArrowRight');await focused('#source');await key('ArrowDown');await key('Enter');
+  await key('ArrowUp');await key('ArrowUp');await key('Enter');assert.equal(await value('#audio'),'0');
+  await key('ArrowDown');await key('Enter');await key('ArrowUp');await key('Enter');assert.equal(await value('#sub'),'-1');
+  await key('ArrowLeft');await focused('[data-action=resume]');await key('Enter');await p.waitForFunction(()=>document.querySelector('video')?.currentTime>71);assert(progress);assert.equal(await p.locator('track').count(),0);
+  await p.evaluate(()=>{player.streams=player.streams.filter(t=>t.Type!=='Subtitle')});
+  await p.click('#subs');await p.waitForSelector('#picker p');
+  assert((await p.textContent('#picker')).includes('No captions delivered'));
+  await key('Escape');
+  await p.locator('video').evaluate(v=>v.addTextTrack('subtitles','TV English','en').mode='disabled');
+  await p.click('#subs');await p.click('[data-track="-2"]');
+  assert.equal(await p.locator('video').evaluate(v=>v.textTracks[0].mode),'showing');
+  await p.click('#subs');assert.equal(await p.locator('#editTiming').count(),0);await key('Escape');
+  console.log('PASS: no delivered captions message and native TV track selection');
+  await key('Escape');await p.waitForSelector('#audio');
+  await p.click('.removeResume');await key('ArrowDown');await key('Enter');
+  await p.waitForSelector('[data-action=play]:focus');assert.equal(await p.locator('.removeResume').count(),0);
+  assert.deepEqual(removals,[{PlaybackPositionTicks:0},{PlaybackPositionTicks:0}]);
+  await key('Escape');await p.waitForSelector('#row0 .poster:focus');
+  assert(!(await p.textContent('#row0 h2')).includes('Continue Watching'));
+  stopped=51e7;noSources=true;await p.click('header [data-action=home]');await p.waitForSelector('#row1 .poster:focus');
+  await wheel(-120,'#row0 .poster');await p.waitForSelector('#row0 .remaining');
+  await key('Enter');await p.waitForSelector('[data-action=retry]:focus');await key('ArrowDown');await focused('.removeResume');
+  await key('Enter');await key('ArrowDown');await key('Enter');await p.waitForSelector('[data-action=retry]:focus');
+  assert.equal(stopped,0);noSources=false;await key('Escape');await p.waitForSelector('.poster:focus');
+  console.log('PASS: removal cancellation, retry, clear position only, unavailable stream and shelf refresh');
+  console.log('PASS: Continue Watching, episode context, remaining time, resume from saved position')
+ }
+ await p.click('[data-action=search]');await p.fill('#find input','winter');await key('Enter');await p.waitForSelector('.choice');
+ await audit('10-search');
+ await wheel(120,'[data-action="item:1"]');await wheel(-120,'[data-action="item:0"]');
+ await key('ArrowDown');await key('ArrowDown');await focused('[data-action="item:2"]');await key('Enter');
+ await p.waitForSelector('.primaryPlay:focus');await key('ArrowUp');await key('ArrowUp');await key('Enter');
+ await p.waitForSelector('[data-action="item:2"]:focus');await key('ArrowUp');await key('ArrowUp');await key('ArrowUp');await focused('#find input');
+ await key('ArrowDown');await focused('[data-action="item:0"]');
+ await key('Enter');await p.waitForSelector('.primaryPlay:focus');
+ await p.evaluate(()=>{
+  $('.page h1').textContent='A very long movie title with several parts and a subtitle longer than the width of the screen';
+  $('.desc').textContent='An unusually long description. '.repeat(24);
+  $('#audio strong').textContent='A very long track name '.repeat(15)
+ });
+ await key('ArrowRight');await key('ArrowDown');await key('ArrowDown');await focused('#sub');
+ assert(await p.evaluate(()=>$('#sub').getBoundingClientRect().bottom<innerHeight&&$('.settings').getBoundingClientRect().right<innerWidth));
+ await key('Escape');await p.waitForSelector('.choice:focus');
+ await key('Enter');await p.waitForSelector('.primaryPlay:focus');await key('ArrowUp');await focused('#favorite');
+ failSave=true;await key('Enter');await p.waitForSelector('#favorite:not([aria-busy])');assert.equal(favorites.size,0);
+ failSave=false;await key('Enter');await p.waitForSelector('#favorite[aria-pressed=true]');await audit('18-favorite-movie');
+ await p.click('header [data-action=home]');await p.waitForSelector('#row0 .poster:focus');
+ await key('ArrowDown');await key('Enter');await p.waitForSelector('#season:focus');await key('ArrowUp');await focused('#favorite');
+ await key('Enter');await p.waitForSelector('#favorite[aria-pressed=true]');
+ await p.click('header [data-action=favorites]');await p.waitForSelector('#favoritesGrid .poster:focus');
+ assert.equal(await p.locator('#tiles .savedHeart').count(),2);await audit('19-favorites');
+ await p.click('[data-action="favorites:Series"]');await p.waitForSelector('#tiles .poster:focus');
+ assert.equal(await p.locator('#tiles .poster').count(),1);
+ await key('Enter');await p.waitForSelector('#season:focus');await p.click('#favorite');await p.waitForSelector('#favorite[aria-pressed=false]');
+ await key('Escape');await p.waitForSelector('#favoritesGrid #tiles p');assert.deepEqual([...favorites],['movie']);
+ console.log('PASS: movie and series hearts, failed save, profile Favorites, filtering, unsave and empty state');
+ checkLibrary=true;
+ assert(network.every(x=>x.port==='8097'));
+ await p.evaluate(()=>localStorage.removeItem('libraryMode'));await p.reload();
+ await p.waitForSelector('.setupModes button:focus');
+ assert((await p.textContent('.connected')).includes('Remux connected'));
+ await audit('23-migration');await key('Enter');
+ await p.getByText('Connect Jellyfin').waitFor();await audit('22-link');
+ await p.waitForSelector('#row0 .poster:focus',{timeout:8000});
+ await key('ArrowDown');await key('Enter');await p.waitForSelector('.episode');
+ assert.deepEqual(await p.locator('.episode small').allTextContents(),['Local file','Streaming only']);
+ await audit('20-episodes');
+ await key('ArrowDown');await key('Enter');await p.waitForSelector('.primaryPlay:focus');
+ assert.equal(await p.textContent('#source small'),'Local file');assert.deepEqual(sourceRequests,['8096']);
+ assert.equal(await p.locator('button#source').count(),0);
+ await key('ArrowRight');await focused('#audio');await key('ArrowLeft');await focused('.primaryPlay');
+ await audit('21-local');
+ fileUnavailable=true;await key('Enter');await p.getByText(/Local file unavailable/).waitFor();
+ assert.equal(await p.locator('video').count(),0);
+ await key('Escape');await p.waitForSelector('.choice:focus');await key('ArrowDown');await key('Enter');
+ await p.waitForSelector('.primaryPlay:focus');assert.equal(await p.textContent('.primaryPlay'),'Choose stream');
+ await key('Enter');await p.waitForSelector('#streams');await key('ArrowDown');await key('Enter');
+ assert.equal(await p.textContent('.primaryPlay'),'Play');
+ console.log('PASS: explicit local source, no silent stream replacement, episode availability, manual streaming');
+ fileUnavailable=false;
+ await p.click('header [data-action=account]');await p.click('[data-action=setup]');
+ assert(network.every(x=>!x.wrong));
+ network.length=0;await p.click('[data-action="mode:local"]');await p.waitForSelector('#row0 .poster:focus');
+ await key('ArrowDown');await key('ArrowRight');await key('Enter');await p.waitForSelector('#season');await p.waitForSelector('.episode');
+ assert.equal(await p.textContent('h1'),'Winter Tide Recut');await p.click('#favorite');await p.waitForSelector('#favorite[aria-pressed=true]');
+ assert(localHearts.has('custom'));await p.click('.episode');await p.waitForSelector('.primaryPlay:focus');await key('Enter');
+ await p.waitForSelector('video');
+ if(fs.existsSync('dist/clip.mp4'))await p.waitForFunction(()=>document.querySelector('video').currentTime>0);
+ assert(await p.locator('video').evaluate(v=>v.src.includes(':8096/Videos/diskepisode/stream?')&&v.src.includes('api_key=jf-token')));
+ await key('Escape');await p.waitForSelector('#audio');assert(network.every(x=>x.port==='8096'&&!x.wrong));
+ await p.reload();await p.waitForSelector('#row0 .poster:focus');assert(network.every(x=>x.port==='8096'));
+ await p.click('header [data-action=favorites]');await p.waitForSelector('#tiles .poster:focus');
+ await key('Enter');await p.waitForSelector('#season');await p.click('#favorite');await p.waitForSelector('#favorite[aria-pressed=false]');
+ assert.equal(localHearts.size,0);
+ console.log('PASS: guided setup, both servers, local-only mode, custom series, local favorite and direct playback');
+ await p.click('header [data-action=home]');await p.waitForSelector('.poster:focus');
+ await p.evaluate(()=>{rows[0].items=[];row=0;renderRows()});
+ await focused('#row1 .poster');await key('ArrowUp');await focused('header [data-action=home]');
+ await p.click('header [data-action=account]');await p.click('[data-action=askLogout]');await p.click('[data-action=logout]');
+ await p.waitForSelector('.setupModes');assert(await p.evaluate(()=>!localStorage.session&&!localStorage.jellySession&&!localStorage.libraryMode));
+ network.length=0;await key('ArrowDown');await key('Enter');await p.getByText('Connect Jellyfin').waitFor();
+ await p.click('[data-action=manual]');await p.fill('[name=user]','local');await p.fill('[name=pw]','test');
+ await p.click('button[type=submit]');await p.waitForSelector('#row0 .poster:focus');assert(network.every(x=>x.port==='8096'&&!x.wrong));
+ await p.click('header [data-action=account]');await p.click('[data-action=subtitleSettings]');await key('ArrowRight');
+ assert(await p.evaluate(()=>JSON.parse(localStorage.getItem('captions:jf-localUser')).color==='Yellow'));
+ console.log('PASS: playback hierarchy, directional navigation, track dialog, safe sign-out and search return');
+ assert.deepEqual(errors,[]);console.log('PASS: sign-in, shelves, focus, seasons, sources, direct request, back stack, search')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

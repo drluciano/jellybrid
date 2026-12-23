@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Jellybrid</title>
+<style>body{background:#071322;color:white;font:36px sans-serif;margin:20vh 10vw}a{color:#6de7d6}</style>
+<h1>Jellybrid</h1><p id="msg">Connecting to Jellybrid…</p>
+<a id="link" href="http://localhost:8099/">Retry</a>
+<script>
+const link=document.getElementById('link');
+link.focus();
+const req=new XMLHttpRequest();
+req.open("GET",link.href+"health");req.timeout=7000;
+req.onload=()=>req.status===200?location.replace(link.href):offline();
+function offline(){document.getElementById('msg').textContent="Server unavailable. Check the home network."}
+req.onerror=req.ontimeout=offline;req.send();
+</script>

@@ -1,0 +1,56 @@
+#captions,#sampleText{
+ position:absolute;left:50%;transform:translateX(-50%);bottom:var(--sub-bottom);
+ width:max-content;max-width:88%;text-align:center;white-space:pre-line;overflow-wrap:anywhere;
+ color:var(--sub-color);background:var(--sub-background);text-shadow:var(--sub-shadow);
+ font-size:var(--sub-size);font-weight:var(--sub-weight);line-height:1.25;
+ padding:.2em .55em;border-radius:.2em;pointer-events:none
+}
+[data-position="Top"] #captions,[data-position="Top"] #sampleText{top:7%;bottom:auto}
+#captions{z-index:1}
+#cinema.choosing:not(.timing) #captions{left:32%;max-width:57%}
+#cinema.showControls:not(.timing) #captions{bottom:27%}
+#cinema.showControls[data-position="Top"]:not(.timing) #captions{top:21%;bottom:auto}
+#cinema.appearance #hud,#cinema.appearance #captions,#cinema.timing #hud{visibility:hidden}
+#picker #editStyle,#picker #editTiming{justify-content:space-between;color:var(--mint);background:#172b3c;margin-bottom:.35rem}
+#picker #editStyle b{font-size:1.4rem;line-height:.75}
+#picker #editStyle~#optionsList{max-height:35vh;margin-top:.45rem}
+#picker #editStyle~p{padding:.3rem .55rem}
+#subtitleEditor{
+ position:fixed;top:0;bottom:0;left:0;right:0;z-index:8;user-select:none;
+ font-variant-numeric:tabular-nums;animation:appear .16s ease
+}
+#subtitleEditor.appearance{
+ background:radial-gradient(ellipse at 22% 46%,#42788a 0%,transparent 51%),
+ linear-gradient(155deg,#07152c,#123347 50%,#080f19 85%)
+}
+body.playing #subtitleEditor.appearance{background:linear-gradient(90deg,transparent 37%,#0309109c 68%)}
+#sampleStage{position:absolute;top:0;left:0;width:59%;height:100%;overflow:hidden}
+#subtitleEditor .stylePanel{
+ position:absolute;right:0;top:0;bottom:0;width:41%;padding:5.3vh 3.1vw 3vh;
+ background:#0d1a29;border-left:1px solid #ffffff1c;box-shadow:-1rem 0 3rem #0005
+}
+.stylePanel h2{font-size:1.8rem;margin:.45rem 0 .35rem}
+.stylePanel p{font-size:.91rem;margin-bottom:1.25rem}
+#subtitleEditor button{display:flex;align-items:center;width:100%;padding:0;font-size:1rem;height:3.15rem;background:#1a2b3e;border-radius:.65rem}
+#subtitleEditor button+button{margin-top:.38rem}
+#subtitleEditor [data-pref] span{flex:1;text-align:left;padding-left:1rem}
+#subtitleEditor [data-pref] b{font-size:1.55rem;width:3.1rem;line-height:3.15rem}
+#subtitleEditor [data-pref] strong{width:6.65rem;font-size:.94rem;font-weight:500}
+#subtitleEditor [data-pref=color] strong:before{content:"";display:inline-block;margin-right:.45rem;border-radius:50%;background:var(--sub-color);height:.68rem;width:.68rem;box-shadow:0 0 0 1px #80929f}
+#subtitleEditor .editorActions{display:flex;margin-top:1.25rem}
+#subtitleEditor .editorActions button{justify-content:center;width:59%;font-size:.96rem;height:2.8rem}
+#subtitleEditor .editorActions [data-done]{margin:0 0 0 .65rem;flex:1;background:#1b4346;color:var(--mint)}
+.stylePanel .styleHint{font-size:.86rem;margin:.95rem 0 0}
+#app #subtitleEditor button.pointed,body:not(.usingCursor) #app #subtitleEditor button:focus{background:var(--mint);color:#071322;box-shadow:none}
+#subtitleEditor button.pointed [data-step]:hover{background:#08232f22;border-radius:.65rem}
+#subtitleEditor .delayPanel{
+ position:absolute;top:5.5vh;left:50%;transform:translateX(-50%);width:25rem;padding:1.1rem 1.3rem 1.3rem;
+ background:#0d1a29fa;border:1px solid #ffffff2e;box-shadow:0 .8rem 2rem #0005;border-radius:1rem
+}
+#cinema[data-position="Top"]+#subtitleEditor .delayPanel{top:auto;bottom:5.5vh}
+.delayTitle{display:flex;align-items:center;justify-content:space-between;margin:.15rem .25rem .9rem}
+.delayTitle h2{font-size:1.15rem;margin:0}
+.delayTitle strong{color:var(--mint);font-size:1.08rem}
+#subtitleEditor [data-shift] span{line-height:3.15rem;flex:1}
+#subtitleEditor [data-shift] b{width:4.5rem}
+#subtitleEditor .delayPanel .editorActions{margin-top:.8rem}

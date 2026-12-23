@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"
+     role="img" aria-labelledby="jellybrid-title">
+  <title id="jellybrid-title">Jellybrid</title>
+  <defs>
+    <radialGradient id="bell" cx=".34" cy=".16" r=".93">
+      <stop stop-color="#a0ffdf"/>
+      <stop offset=".32" stop-color="#76f4d5"/>
+      <stop offset=".71" stop-color="#26dcef"/>
+      <stop offset="1" stop-color="#3785ff"/>
+    </radialGradient>
+    <linearGradient id="light" x2=".88" y2=".42">
+      <stop stop-color="#fff" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".82" y2="1">
+      <stop stop-color="#81fff4"/>
+      <stop offset=".55" stop-color="#527aff"/>
+      <stop offset="1" stop-color="#9456ff"/>
+    </linearGradient>
+    <linearGradient id="surf" gradientUnits="userSpaceOnUse" x1="0" y1="267" x2="0" y2="393">
+      <stop stop-color="#3d3be3"/>
+      <stop offset=".54" stop-color="#1aaeff"/>
+      <stop offset="1" stop-color="#52fbd6"/>
+    </linearGradient>
+    <linearGradient id="berry" gradientUnits="userSpaceOnUse" x1="0" y1="283" x2="0" y2="474">
+      <stop stop-color="#5830cb"/>
+      <stop offset=".38" stop-color="#a951ff"/>
+      <stop offset=".75" stop-color="#fc69c5"/>
+      <stop offset="1" stop-color="#ff9c98"/>
+    </linearGradient>
+    <linearGradient id="tide" gradientUnits="userSpaceOnUse" x1="0" y1="287" x2="0" y2="479">
+      <stop stop-color="#343cd8"/>
+      <stop offset=".44" stop-color="#337fff"/>
+      <stop offset=".77" stop-color="#24dbf4"/>
+      <stop offset="1" stop-color="#79ffce"/>
+    </linearGradient>
+    <linearGradient id="orchid" gradientUnits="userSpaceOnUse" x1="0" y1="278" x2="0" y2="404">
+      <stop stop-color="#5724c3"/>
+      <stop offset=".55" stop-color="#bd53ff"/>
+      <stop offset="1" stop-color="#ff81c8"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#091533"/>
+      <stop offset=".7" stop-color="#10204d"/>
+      <stop offset="1" stop-color="#38328e"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(5) rotate(10 256 256)">
+    <!-- Trailing arms -->
+    <path fill="url(#surf)" d="M100 245C105 295 29 303 38 372a23.2 23.2 0 0 0 46-6C80 335 163 349 165 245Z"/>
+    <path fill="url(#berry)" d="M174 264C150 324 209 422 152 422C130 422 133 400 111 400C94 400 83 416 91 434C104 463 137 477 169 471C282 450 209 331 238 264Z"/>
+    <path fill="url(#tide)" d="M258 269C231 356 332 381 270 440a22 22 0 0 0 30 32C398 380 299 341 323 269Z"/>
+    <path fill="url(#orchid)" d="M363 250C328 356 420 439 481 342a22.5 22.5 0 0 0-38-24C416 361 401 310 433 250Z"/>
+
+    <g fill="#fff" opacity=".33">
+      <path d="M52 378C40 350 66 326 85 322C65 337 62 348 64 375C64 383 55 385 52 378Z"/>
+      <path d="M130 449C156 461 197 447 207 417C203 460 155 473 126 459C118 455 122 445 130 449Z"/>
+      <path d="M282 453Q317 427 320 398Q327 432 290 462C283 467 275 458 282 453Z"/>
+      <path d="M413 361Q442 364 462 335C462 356 435 375 412 371C405 370 406 360 413 361Z"/>
+    </g>
+
+    <!-- Scalloped bell -->
+    <path fill="url(#rim)" d="M43 247C43 117 132 27 256 27S469 117 469 247C469 293 417 317 379 289C355 323 301 332 256 300C211 332 157 323 133 289C95 317 43 293 43 247Z"/>
+    <path fill="url(#bell)" d="M43 235C50 105 134 27 256 27S462 105 469 235C471 282 417 300 379 271C355 305 300 314 256 282C212 314 157 305 133 271C95 300 41 282 43 235Z"/>
+    <path fill="url(#light)" d="M49 186C72 86 150 27 256 27C338 27 401 65 433 121C381 68 322 52 256 52C160 52 88 100 49 186Z"/>
+
+    <!-- Play-shaped glint -->
+    <g fill="#fff" transform="translate(1 6) rotate(-10 147 119)">
+      <path d="M126 101C126 88 134 84 146 90L183 109Q201 118 183 127L146 146C134 152 126 148 126 135Z"/>
+      <circle cx="104" cy="151" r="8"/>
+    </g>
+    <g fill="#c0fff6" opacity=".7">
+      <ellipse cx="378" cy="116" rx="12" ry="18" transform="rotate(-43 378 116)"/>
+      <circle cx="403" cy="147" r="7"/>
+    </g>
+
+    <!-- Face -->
+    <g fill="#ff88ba">
+      <ellipse cx="135" cy="230" rx="27" ry="15"/>
+      <ellipse cx="393" cy="230" rx="27" ry="15"/>
+    </g>
+    <g fill="url(#ink)">
+      <ellipse cx="184" cy="194" rx="25" ry="32"/>
+      <ellipse cx="344" cy="194" rx="25" ry="32"/>
+    </g>
+    <g fill="#fff">
+      <circle cx="177" cy="182" r="9"/>
+      <circle cx="337" cy="182" r="9"/>
+      <circle cx="193" cy="206" r="4"/>
+      <circle cx="353" cy="206" r="4"/>
+    </g>
+    <path fill="#10183e" d="M236 212C233 200 247 205 264 205S295 200 292 212C285 249 243 249 236 212Z"/>
+    <path fill="#ff779d" d="M245 225Q264 212 283 225C274 239 254 239 245 225Z"/>
+  </g>
+  <circle fill="#65f6df" cx="55" cy="102" r="17"/>
+  <circle fill="#a78bff" cx="89" cy="57" r="10"/>
+</svg>
