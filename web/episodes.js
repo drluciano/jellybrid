@@ -32,6 +32,15 @@ async function locateEpisode(x){
  if(episodeContext.has(x))return episodeContext.get(x);
  if(!x.SeriesId)return;
  let series=chooseLibraryItem({Type:'Series',Id:x.SeriesId,Name:x.SeriesName,disk:x.disk});
+ if(x.disk&&useStream()){
+  const shelf=rows.find(r=>r.disk&&r.name==='My Shows');
+  const local=shelf&&shelf.items.find(item=>item.Id===x.SeriesId);
+  if(local)series=local;
+  else{
+   const data=await fetchItem(true,x.SeriesId).catch(()=>null);
+   if(data&&data.Id===x.SeriesId)series={...data,disk:true}
+  }
+ }
  if(!x.disk&&useDisk()){
   const remote=await fetchItem(false,x.SeriesId).catch(()=>null);
   if(remote&&remote.Id)series=chooseLibraryItem({...remote,disk:false})
@@ -46,10 +55,20 @@ async function locateEpisode(x){
 }
 async function openCard(x){
  const e=epoch;
- if(x.Type==='Episode'&&!x.disk&&useDisk()&&!progressOf(x).ticks){
+ // A streaming resume position belongs to that release. Keep Local
+ // available without replacing the stream the viewer is resuming.
+ if(x.Type==='Movie'&&!x.disk&&useDisk()&&progressOf(x).ticks){
+  const local=chooseLibraryItem(x);
+  if(local.disk)linkVersions(local,x)
+ }
+ if(x.Type==='Episode'&&!x.disk&&useDisk()){
   const ctx=await locateEpisode(x).catch(()=>null);
   if(epoch!==e)return;
-  if(ctx)x=ctx.list[ctx.n]
+  if(ctx){
+   const found=ctx.list[ctx.n];
+   if(found.disk&&progressOf(x).ticks)linkVersions(found,x);
+   else if(!progressOf(x).ticks)x=found
+  }
  }
  detail(x)
 }

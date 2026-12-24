@@ -131,6 +131,15 @@ header button:last-child{max-width:22vw;white-space:nowrap;text-overflow:ellipsi
 .removeResume{display:block;margin-top:.65rem;background:transparent;color:#cedce9;font-size:.9rem;padding:.8rem .35rem}
 #removeHint{line-height:1.55}#removeHint strong{color:white}
 .settings{flex:1;min-width:0;border-radius:.95rem;background:#101e2ef5;border:1px solid #ffffff21;padding:.4rem}
+#sourceMode{display:flex;align-items:stretch;padding:.22rem;background:#070f1c;border:1px solid #ffffff20;border-radius:.85rem;margin-bottom:.35rem}
+#options > #sourceMode{max-width:30rem;margin-top:1rem}
+#sourceMode button{flex:1;display:flex;align-items:center;justify-content:center;min-width:0;min-height:2.55rem;padding:.55rem .7rem;font-size:.96rem;border-radius:.62rem}
+#sourceMode button+button{margin-left:.32rem}
+.web #sourceMode button{min-height:var(--jb-touch-min)}
+#sourceMode button[aria-pressed=true]{color:var(--mint);background:#174043}
+#sourceMode button[aria-pressed=true]::before{content:"";width:.5em;height:.27em;border-left:.12em solid;border-bottom:.12em solid;transform:translateY(-.08em) rotate(-45deg);margin-right:.58em}
+body:not(.usingCursor) #sourceMode button:focus{background:var(--mint);color:#071322}
+.sourcePending{padding:.65rem 1rem;color:var(--soft);font-size:.9rem}
 .settings #source,.setting{width:100%;display:flex;align-items:center;text-align:left;min-height:3.4rem;padding:.78rem 1rem;border-radius:.64rem}
 #source.diskFile small{color:var(--mint)}#source.diskFile span{font-weight:600}
 .usingCursor .settings button,.settings button:not(:focus){background:transparent}

@@ -35,7 +35,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   let json={};const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'*','Access-Control-Allow-Headers':'*'};
   if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204});
   const disk=url.port==='8096';
-  network.push({port:url.port,path,wrong:(r.request().headers().authorization||'').includes(disk?'Token="mock"':'Token="jf-token"')||url.searchParams.get('api_key')===(disk?'mock':'jf-token')});
+  const keys=[...url.searchParams].filter(([name])=>/^api_?key$/i.test(name));
+  network.push({port:url.port,path,wrong:(r.request().headers().authorization||'').includes(disk?'Token="mock"':'Token="jf-token"')||keys.some(([name,value])=>name!==(disk?'ApiKey':'api_key')||value!==(disk?'jf-token':'mock'))});
   if(path.includes('Backdrop'))return r.fulfill({headers,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="white"/></svg>'});
   if(path.includes('Images'))return r.fulfill({headers,path:'web/jellybrid.svg'});
   if(path.includes('Initiate'))json={Code:'482319',Secret:'test'};
@@ -67,12 +68,14 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    json={Items,TotalRecordCount:Items.length}
   }
   if(checkLibrary&&path==='/Items'&&disk){
-   const Items=[{...movie,Id:'diskmovie',Name:'Private movie'},{...show,Id:'localshow',ProviderIds:{Imdb:'tt123'}},{...show,Id:'custom',Name:'Winter Tide Recut'}]
+   const Items=[{...movie,Id:'diskmovie',Name:'Private movie',ProviderIds:{Tmdb:'42'}},{...show,Id:'localshow',ProviderIds:{Imdb:'tt123'}},{...show,Id:'custom',Name:'Winter Tide Recut'}]
     .filter(x=>url.searchParams.get('IncludeItemTypes').includes(x.Type)&&(!url.searchParams.has('Filters')||localHearts.has(x.Id)))
     .map(x=>({...x,UserData:{IsFavorite:localHearts.has(x.Id)}}));
    json={Items,TotalRecordCount:Items.length}
   }
   if(checkLibrary&&path==='/Items'&&url.searchParams.has('AnyProviderIdEquals'))json={Items:[{...show,ProviderIds:{Imdb:'tt123'}}],TotalRecordCount:1};
+  if(checkLibrary&&path==='/Items'&&url.searchParams.get('AnyProviderIdEquals')==='Tmdb.42')json={Items:[{...movie,ProviderIds:{Tmdb:'42'}}],TotalRecordCount:1};
+  if(checkLibrary&&!disk&&path==='/Items/episode')json={...movie,Type:'Episode',Id:'episode',SeriesId:'show',ParentIndexNumber:1,IndexNumber:1};
   if(path.endsWith('/Seasons'))json={Items:[{Name:'Season 1',Id:'s'}]};
   if(path.endsWith('/Episodes'))json={Items:[{...movie,Type:'Episode',ParentIndexNumber:1,IndexNumber:1}]};
   if(checkLibrary&&path.endsWith('/Seasons'))json.Items=[{Id:disk?'local-season':'remote-season',Name:'Season 1',IndexNumber:1}];
@@ -84,6 +87,10 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
     sourceRequests.push(url.port);
     if(disk){
      const local={...json.MediaSources[0],Id:localId,Name:'On disk',Path:'/media/tv/example.mkv',MediaStreams:[{Type:'Audio',Index:1,Language:'eng',Codec:'aac'}]};
+     if(path.includes('/diskmovie/')){
+      local.SupportsDirectPlay=false;local.MediaStreams[0].Codec='dts';
+      local.TranscodingUrl='/Videos/diskmovie/master.m3u8?VideoCodec=h264&AudioCodec=aac&ApiKey=old&AudioStreamIndex=1'
+     }
      if(!fileUnavailable)json.MediaSources=[local];
      return r.fulfill({headers,json})
     }
@@ -520,16 +527,53 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await key('ArrowDown');await key('Enter');await p.waitForSelector('.primaryPlay:focus');
  assert.equal(await p.textContent('#source small'),'Local file');assert.deepEqual(sourceRequests,['8096']);
  assert.equal(await p.locator('button#source').count(),0);
- await key('ArrowRight');await focused('#audio');await key('ArrowLeft');await focused('.primaryPlay');
+ await key('ArrowRight');await focused('#sourceMode [aria-pressed=true]');await key('ArrowDown');await focused('#audio');await key('ArrowLeft');await focused('.primaryPlay');
  await audit('21-local');
  fileUnavailable=true;await key('Enter');await p.getByText(/Local file unavailable/).waitFor();
  assert.equal(await p.locator('video').count(),0);
+ await key('ArrowRight');await key('ArrowRight');await focused('[data-action="version:stream"]');await key('Enter');
+ await p.waitForSelector('[data-action="version:stream"][aria-pressed=true]');await focused('.primaryPlay');
+ assert.match(await p.textContent('#source small'),/Stream 1 of/);
+ assert.equal(await p.evaluate(()=>current.Id),'episode');
+ assert.deepEqual(sourceRequests,['8096','8096','8097']);
+ fileUnavailable=false;
+ await key('ArrowRight');await key('ArrowLeft');await key('Enter');await p.waitForSelector('#source.diskFile');
+ assert.equal(await p.evaluate(()=>current.Id),'diskepisode');
  await key('Escape');await p.waitForSelector('.choice:focus');await key('ArrowDown');await key('Enter');
  await p.waitForSelector('.primaryPlay:focus');assert.equal(await p.textContent('.primaryPlay'),'Choose stream');
+ assert.equal(await p.locator('#sourceMode').count(),0);
  await key('Enter');await p.waitForSelector('#streams');await key('ArrowDown');await key('Enter');
  assert.equal(await p.textContent('.primaryPlay'),'Play');
  console.log('PASS: explicit local source, no silent stream replacement, episode availability, manual streaming');
- fileUnavailable=false;
+ await p.click('header [data-action=home]');await p.waitForSelector('#row1 .poster:focus');await key('ArrowUp');await focused('#row0 .poster');await key('Enter');
+ await p.waitForSelector('#source.diskFile');
+ assert.equal(await p.evaluate(()=>current.Id),'diskmovie');
+ await p.screenshot({path:'dist/source-local.png'});
+ await p.click('[data-action="version:stream"]');await p.waitForSelector('button#source');
+ assert.equal(await p.evaluate(()=>current.Id),'movie');
+ await p.screenshot({path:'dist/source-stream.png'});
+ await p.click('button#source');await key('ArrowDown');await key('Enter');
+ const selected=await p.textContent('#source small');
+ await p.click('[data-action="version:local"]');await p.waitForSelector('#source.diskFile');
+ await p.click('[data-action="version:stream"]');await p.waitForSelector('button#source');
+ assert.equal(await p.textContent('#source small'),selected);
+ await p.click('[data-action="version:local"]');await p.waitForSelector('#source.diskFile');
+ assert.deepEqual(await p.evaluate(()=>[current.Id,current.disk]),['diskmovie',true]);
+ if(fs.existsSync('dist/clip.mp4')){
+  await key('Enter');await p.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
+  const hls=new URL(await p.locator('video').getAttribute('data-request'));
+  assert.equal(hls.port,'8096');assert.equal(hls.pathname,'/Videos/diskmovie/master.m3u8');
+  assert.deepEqual(hls.searchParams.getAll('ApiKey'),['jf-token']);assert(!hls.searchParams.has('api_key'));
+  await key('Escape');await p.waitForSelector('#source.diskFile')
+ }
+ await p.evaluate(()=>openCard({...current,Id:'movie',disk:false,UserData:{PlaybackPositionTicks:32e7}}));
+ await p.waitForSelector('[data-action="version:stream"][aria-pressed=true]');assert.equal(await p.textContent('.primaryPlay'),'Resume');
+ await p.click('[data-action="version:local"]');await p.waitForSelector('#source.diskFile');
+ assert.equal(await p.textContent('.primaryPlay'),'Play');
+ noSources=true;await p.click('[data-action="version:stream"]');await p.waitForSelector('[data-action=retry]:focus');
+ noSources=false;await key('ArrowDown');await key('ArrowDown');await focused('[data-action="version:stream"]');
+ await key('ArrowLeft');await key('Enter');await p.waitForSelector('#source.diskFile');
+ console.log('PASS: local and stream switch for movies and episodes, keyboard, cursor and independent source selection');
  await p.click('header [data-action=account]');await p.click('[data-action=setup]');
  assert(network.every(x=>!x.wrong));
  network.length=0;await p.click('[data-action="mode:local"]');await p.waitForSelector('#row0 .poster:focus');
@@ -538,7 +582,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  assert(localHearts.has('custom'));await p.click('.episode');await p.waitForSelector('.primaryPlay:focus');await key('Enter');
  await p.waitForSelector('video');
  if(fs.existsSync('dist/clip.mp4'))await p.waitForFunction(()=>document.querySelector('video').currentTime>0);
- assert(await p.locator('video').evaluate(v=>v.src.includes(':8096/Videos/diskepisode/stream?')&&v.src.includes('api_key=jf-token')));
+ assert.equal(await p.locator('#sourceMode').count(),0);
+ assert(await p.locator('video').evaluate(v=>v.src.includes(':8096/Videos/diskepisode/stream?')&&v.src.includes('ApiKey=jf-token')));
  await key('Escape');await p.waitForSelector('#audio');assert(network.every(x=>x.port==='8096'&&!x.wrong));
  await p.reload();await p.waitForSelector('#row0 .poster:focus');assert(network.every(x=>x.port==='8096'));
  await p.click('header [data-action=favorites]');await p.waitForSelector('#tiles .poster:focus');

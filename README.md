@@ -43,7 +43,9 @@ Choose **Both**, **Local files**, or **Streaming**. For each server, open its si
 - **Streaming** uses Remux for Trending Movies, Trending Shows, New Movies and New Shows.
 - **Both** combines those shelves, search results, Favorites and Continue Watching. Jellybrid matches titles using provider IDs, then checks season and episode numbers. Unmatched local titles stay local. Extended episodes and alternate cuts keep their own Jellyfin items.
 
-The app routes each playback, subtitle and progress request to the server that owns the item.
+In **Both** mode, open a movie or episode and use **Local / Stream** above the file and track settings. On a TV, press Right from Play, move to the source you want and press OK. Select **Stream** to look for a matching release on Remux, then open the stream row to pick a version. Select **Local** to go back to the Jellyfin file. If a file fails, Jellybrid keeps your choice until you switch. Titles without a reliable match stay local.
+
+Jellybrid prefers local files for new starts. Continue Watching opens the source that saved your position. Each server keeps its own progress. Switching sources refreshes the available audio and subtitle tracks and leaves your library setup unchanged.
 
 ## Using the app
 

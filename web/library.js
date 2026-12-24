@@ -53,16 +53,76 @@ function chooseLibraryItem(x){
  if(!local)return x;
  return {...local,remuxId:x.Id,alsoFavorite:savedFavorite(x)}
 }
+function providerKeys(x){
+ const ids=x.ProviderIds||{};
+ return ['Imdb','Tmdb','Tvdb'].filter(key=>ids[key]).map(key=>key+'.'+ids[key])
+}
+async function remoteMatch(x){
+ const providers=providerKeys(x);
+ if(!providers.length)return;
+ const query='IncludeItemTypes='+x.Type;
+ const page=await itemList(false,query+'&AnyProviderIdEquals='+enc(providers.join(',')),0,8);
+ const match=matchingTitle(x,page.items);
+ if(match||!x.Name)return match;
+ // Search can discover a title outside the Remux catalog. Still require
+ // its IDs to match so a similar title never replaces a custom cut.
+ const search=await itemList(false,query+'&SearchTerm='+enc(x.Name),0,30);
+ return matchingTitle(x,search.items)
+}
 async function remoteSeries(x){
  if(!useStream())return null;
  if(!x.disk)return x.Id;
  if(x.remuxId)return x.remuxId;
- const ids=x.ProviderIds||{};
- const providers=['Imdb','Tmdb','Tvdb'].filter(key=>ids[key]).map(key=>key+'.'+ids[key]);
- if(!providers.length)return null;
- const page=await itemList(false,'IncludeItemTypes=Series&AnyProviderIdEquals='+enc(providers.join(',')),0,8);
- const match=matchingTitle(x,page.items);
+ const match=await remoteMatch(x);
  return match&&match.Id
+}
+// Scope a source choice to this visit. Keep each server's item identity,
+// playback position and selected file separate from the library shelves.
+const versions=new WeakMap();
+function linkVersions(local,stream){
+ versions.set(local,{other:stream});
+ versions.set(stream,{other:local})
+}
+function sourceSwitch(x){
+ if(!useDisk()||!useStream())return '';
+ if(!versions.has(x)){
+  if(!x.disk)return '';
+  const canMatch=x.Type==='Movie'?providerKeys(x).length:x.SeriesId&&!episodeContext.has(x);
+  if(!x.remuxId&&!canMatch)return ''
+ }
+ const option=(disk,name)=>'<button data-action="version:'+name.toLowerCase()+'" aria-pressed="'+(disk===!!x.disk)+'">'+name+'</button>';
+ return '<div id="sourceMode" role="group" aria-label="Playback source">'+option(true,'Local')+option(false,'Stream')+'</div>'
+}
+async function streamVersion(x){
+ let id=x.remuxId;
+ if(!id&&x.Type==='Episode'){
+  const ctx=await locateEpisode(x);
+  if(ctx)id=ctx.list[ctx.n].remuxId
+ }
+ if(!id)return x.Type==='Movie'?remoteMatch(x):null;
+ const result=await fetchItem(false,id);
+ if(result&&result.Id===id&&result.Type===x.Type)return {...result,disk:false}
+}
+async function switchVersion(disk){
+ const x=current,e=epoch,control=$('#sourceMode');
+ if(!control||loading||disk===!!x.disk)return;
+ loading=true;control.setAttribute('aria-busy','true');
+ const status=document.createElement('div');
+ status.className='sourcePending';status.innerHTML=activity('Finding matching version');
+ control.after(status);
+ try{
+  if(!versions.has(x)){
+   const other=await streamVersion(x);
+   if(e!==epoch)return;
+   if(!other)throw Error('No matching version found on Remux. Your local file is still selected.');
+   linkVersions(x,other)
+  }
+  const pair=versions.get(x);
+  if(info)pair.sourceId=info.sources[info.index].Id;
+  const target=pair.other;
+  await detail(target,undefined,versions.get(target).sourceId,0,true)
+ }catch(err){if(e===epoch)toast(err.message)}
+ finally{if(e===epoch){loading=false;control.removeAttribute('aria-busy');status.remove()}}
 }
 async function seasonList(x){
  const fetchSeasons=async(disk,id)=>asItems(await api('/Shows/'+enc(id)+'/Seasons?UserId='+serverSession(disk).user+(disk?'&IsMissing=false':''),undefined,disk),disk);
@@ -111,7 +171,7 @@ function mergeEpisodes(local,remote){
  for(const ep of remote){
   const found=merged.find(x=>x.IndexNumber!=null&&ep.IndexNumber>=x.IndexNumber&&
    ep.IndexNumber<=(x.IndexNumberEnd||x.IndexNumber)&&x.ParentIndexNumber===ep.ParentIndexNumber);
-  if(found)found.remuxId=ep.Id;
+  if(found){if(ep.IndexNumber===found.IndexNumber)found.remuxId=ep.Id}
   else merged.push({...ep,streamingOnly:true})
  }
  return merged.sort((a,b)=>(a.IndexNumber||0)-(b.IndexNumber||0))

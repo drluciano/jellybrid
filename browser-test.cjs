@@ -52,12 +52,14 @@ async function fixture(route){
   json={PlaySessionId:'play',MediaSources:[{Id:'version1',Container:'mkv',Name:'Winter Tide 1080p',SupportsDirectPlay:false,MediaStreams:[{Type:'Video',Codec:'hevc',Index:0},{Type:'Audio',Codec:'ac3',Language:'eng',Index:1},...tracks]}]}
  }
  if(p.startsWith('/captions/')){
+  assert(u.searchParams.has('ApiKey')&&!u.searchParams.has('api_key'));
   captions.push(p);
   const body=p.endsWith('/2.vtt')?'WEBVTT\n\nNOTE bad --> data\n\n00:02.000 --> 00:01.000\nInvalid':
    '\uFEFFWEBVTT\r\n\r\nid-1\r\n00:00.000 --> 00:09.000 align:start\r\n<v First><i>One &amp; two</i></v>\r\n\r\n2\r\n00:00:09,000 --> 00:00:27,900\r\nSecond line<br>After seek';
   return route.fulfill({headers,contentType:'text/vtt',body})
  }
  if(p.endsWith('.m3u8')||p.endsWith('.ts')){
+  if(p.endsWith('/master.m3u8')&&(!u.searchParams.has('ApiKey')||u.searchParams.has('api_key')))return route.fulfill({status:401,headers});
   requests.push(u);
   return route.fulfill({headers,contentType:p.endsWith('.ts')?'video/mp2t':'application/vnd.apple.mpegurl',path:'dist/test-hls/'+path.basename(p)})
  }

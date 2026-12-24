@@ -283,7 +283,8 @@ function confirmRemoval(){
  }
 }
 async function detail(x,season,sourceId,position=0,exact=false){
- if(!exact)x=chooseLibraryItem(x);current=x;info=null;
+ if(!exact&&!versions.has(x))x=chooseLibraryItem(x);
+ current=x;info=null;
  const e=page(caption(x),'<div id="detail" class="facts">'+escapeHTML(facts(x))+'</div><p class="desc">'+escapeHTML(x.Overview)+'</p><div id="options" tabindex="-1" aria-label="Playback options">'+skeleton+'</div>',x);
  const options=$('#options');
  favoriteControl(x);enrichTitle(x,e);
@@ -311,7 +312,7 @@ async function detail(x,season,sourceId,position=0,exact=false){
   const sources=result.sources;
   if(!sources.length)throw Error(x.disk?'Jellyfin could not open this file.':'No streams available for this title.');
   const config=await preferences;if(e!==epoch)return;
-  const streamingOnly=useDisk()&&!x.disk&&x.Type==='Episode';
+  const streamingOnly=useDisk()&&!x.disk&&x.Type==='Episode'&&!versions.has(x);
   info={...result,config,index:Math.max(0,sources.findIndex(s=>s.Id===sourceId)),labels:sources.map(streamLabel),streamingOnly};
   const resume=Math.floor(((x.UserData||{}).PlaybackPositionTicks||0)/1e7);
   const progress=progressOf(x);
@@ -319,14 +320,17 @@ async function detail(x,season,sourceId,position=0,exact=false){
   const main='<button class="primaryPlay" data-action="'+(saved?'resume':'play')+'">'+icon('play')+(saved?'Resume':'Play')+'</button>';
   const time=saved?'<div class="playProgress"><span>'+clock(resume)+' elapsed</span><span>'+progress.left+'</span></div>'+(progress.percent?'<div class="progressLine"><i style="width:'+progress.percent+'%"></i></div>':''):'';
   const source=x.disk&&sources.length===1?'<div id="source" class="diskFile"></div>':'<button id="source" aria-haspopup="dialog" data-action="streams"></button>';
-  options.innerHTML='<div class="watch"><div class="watchActions">'+time+main+(saved?btn('Start over','play','restart')+removeButton():'')+'</div><div class="settings">'+source+'<div id="tracks"></div></div></div>'+episodeActions(x);
+  options.innerHTML='<div class="watch"><div class="watchActions">'+time+main+(saved?btn('Start over','play','restart')+removeButton():'')+'</div><div class="settings">'+sourceSwitch(x)+source+'<div id="tracks"></div></div></div>'+episodeActions(x);
   tracks();
   if(streamingOnly&&!sourceId){
    const button=$('.primaryPlay');
    button.dataset.action='streams';button.textContent='Choose stream'
   }
   if(document.activeElement===options)focus($('.primaryPlay'))
- }catch(err){if(e===epoch){options.innerHTML='<p>'+escapeHTML(err.message)+'</p>'+btn('Retry','retry')+(x.Type!=='Series'&&progressOf(x).ticks?removeButton():'');if(document.activeElement===options)focus($('#options button'))}}
+ }catch(err){if(e===epoch){
+  options.innerHTML='<p>'+escapeHTML(err.message)+'</p>'+btn('Retry','retry')+(x.Type!=='Series'&&progressOf(x).ticks?removeButton():'')+(x.Type!=='Series'?sourceSwitch(x):'');
+  if(document.activeElement===options)focus($('#options button'))
+ }}
 }
 function profile(){if(!onTV)return browserProfile();return {Name:'Jellybrid webOS',MaxStreamingBitrate:120000000,MaxStaticBitrate:120000000,
  DirectPlayProfiles:[{Type:'Video',Container:'mkv,mp4,m4v,ts',VideoCodec:'hevc,h264,vp9,av1',AudioCodec:'aac,ac3,eac3,mp3,flac,opus'}],
@@ -583,7 +587,10 @@ function trackDialogKey(k,el){
 function mediaUrl(path,item){
  const disk=item&&item.disk,origin=disk?jellyHost:host,u=new URL(path,origin);
  if(u.origin!==origin)throw Error('Unexpected media server');
- u.searchParams.delete('ApiKey');u.searchParams.set('api_key',serverSession(disk).token);return u.href
+ // Video elements and native HLS requests don't carry our API headers.
+ // Jellyfin Web uses ApiKey. Remux accepts its own api_key format.
+ for(const key of Array.from(u.searchParams.keys()))if(/^api_?key$/i.test(key))u.searchParams.delete(key);
+ u.searchParams.set(disk?'ApiKey':'api_key',serverSession(disk).token);return u.href
 }
 function report(p,kind){
  if(!p.started)return;
@@ -656,6 +663,7 @@ function action(a){
  case 'setupBack':setup(changingSetup);break;
  case 'cancelSetup':account();break;
  case 'streams':browseSources();break;
+ case 'version':switchVersion(i==='local');break;
  case 'favorite':toggleFavorite();break;
  case 'favorites':if(!$('#favoritesGrid'))remember();favorites(0,i);break;
  case 'favoriteCard':favoriteRow.pos=Number(i);remember();detail(favoriteRow.items[Number(i)]);break;
@@ -783,15 +791,25 @@ function pageKey(k,el){
   return
  }
  if(k===38&&$('#favorite')&&el.matches('.primaryPlay,#season,[data-action=retry]')){focus($('#favorite'));return}
+ if(el.closest('#sourceMode')){
+  if(k===37)focus(el.previousElementSibling||$('.primaryPlay,[data-action=retry]'));
+  if(k===39)focus(el.nextElementSibling);
+  if(k===38)focus($('#options > .removeResume')||$('[data-action=retry]')||$('.pageBack'));
+  if(k===40)focus($('button#source,#tracks button,.episodeTools button'));
+  return
+ }
+ if(k===40&&el.matches('#options > button')&&el.nextElementSibling&&el.nextElementSibling.id==='sourceMode'){
+  focus($('#sourceMode [aria-pressed=true]'));return
+ }
  if(el.closest('.watch')){
   const primary=$('.primaryPlay'),stream=$('.settings button');
-  const settings=Array.from(document.querySelectorAll('.settings button'));
+  const settings=Array.from(document.querySelectorAll('.settings > button,#tracks button'));
   const n=settings.indexOf(el);
   if(n>=0){
    if(k===37)focus(primary);
-   if(k===38)focus(n?settings[n-1]:$('.pageBack'));
+   if(k===38)focus(n?settings[n-1]:$('#sourceMode [aria-pressed=true]')||$('.pageBack'));
    if(k===40)focus(settings[n+1]||$('.episodeTools button'))
-  }else if(k===39)focus(stream);
+  }else if(k===39)focus($('#sourceMode [aria-pressed=true]')||stream);
   else if(k===38)focus(el===primary?$('.pageBack'):el.previousElementSibling);
   else if(k===40)focus(el.nextElementSibling||$('.episodeTools button'));
   return
