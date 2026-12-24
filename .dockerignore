@@ -8,6 +8,7 @@ design/*
 !design/tokens.json
 !rooms.cjs
 !downloads.cjs
+!catalog.cjs
 !nginx.conf
 !configure.sh
 !web/

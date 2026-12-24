@@ -16,19 +16,19 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
-      JELLYBRID_ORIGIN: ${JELLYBRID_ORIGIN:?Set the browser origin}
-      JELLYFIN_URL: ${DOWNLOAD_JELLYFIN_URL:?Set the internal Jellyfin origin}
-      REMUX_URL: ${DOWNLOAD_REMUX_URL:?Set the internal Remux origin}
+      JELLYBRID_ORIGIN: ${JELLYBRID_ORIGIN:-http://localhost:8099}
+      JELLYFIN_URL: ${DOWNLOAD_JELLYFIN_URL:-http://jellyfin:8096}
+      REMUX_URL: ${DOWNLOAD_REMUX_URL:-http://remux:3000}
       RESERVE_GIB: ${DOWNLOAD_RESERVE_GIB:-10}
     volumes:
       - downloads_state:/state
       - type: bind
-        source: ${DOWNLOAD_MOVIES:?Set the movies directory}
+        source: ${DOWNLOAD_MOVIES:-./media/movies}
         target: /media/movies
         bind:
           create_host_path: false
       - type: bind
-        source: ${DOWNLOAD_TV:?Set the series directory}
+        source: ${DOWNLOAD_TV:-./media/tv}
         target: /media/tv
         bind:
           create_host_path: false

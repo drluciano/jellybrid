@@ -70,7 +70,7 @@ function addCards(r,i,rail,grid,more=false){
  const limit=grid?r.items.length:Math.min(r.items.length,Math.max(18,Math.ceil((r.pos+1)/12)*12+6,cursor+(more?12:0)));
  for(let j=cursor;j<limit;j++){
   const card=grid?gridPoster(r,i,j):poster(r.items[j],i,j);
-  card.querySelector('img').loading='lazy';
+  const img=card.querySelector('img');if(img)img.loading='lazy';
   rail.appendChild(card)
  }
 }
@@ -88,12 +88,14 @@ function webGrid(background){
  }
  if(!tiles.firstChild||!tiles.firstChild.matches('.poster'))tiles.innerHTML='';
  addCards(r,r.favorites?-1:row,tiles,true);
- $('#gridCount').textContent=r.total+' titles';
+ $('#gridCount').textContent=discoverCount(r)+' titles';
  viewport.onscroll=()=>{
   if(viewport.scrollTop+viewport.clientHeight>viewport.scrollHeight-viewport.clientHeight)pageMore(r,tiles,renderGrid)
  };
  if(!background){$('#tabs .picked').scrollIntoView({inline:'nearest',block:'nearest'});webFocus(tiles.children[r.pos])}
- if(viewport.scrollHeight<=viewport.clientHeight)pageMore(r,tiles,renderGrid)
+ if(r.paused&&viewport.scrollHeight<=viewport.clientHeight){
+  if(!tiles.querySelector('.discoverEmpty'))tiles.insertAdjacentHTML('beforeend',btn('Check more trending titles','moreTrending','discoverEmpty'))
+ }else if(viewport.scrollHeight<=viewport.clientHeight)pageMore(r,tiles,renderGrid)
 }
 function webRows(background){
  const shelves=$('#shelves'),r=rows[row];

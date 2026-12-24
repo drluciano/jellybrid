@@ -6,6 +6,8 @@ relay/
 .env
 .env.*
 !.env.example
+/secrets/
+/media/
 launcher/*.png
 *.ipk
 *.log

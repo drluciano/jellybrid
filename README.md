@@ -2,20 +2,77 @@
 
 A self-hosted media client for web browsers and LG webOS. Browse local Jellyfin libraries alongside Remux streams, resume playback across devices, pair a phone as a remote, or watch in sync with another screen.
 
-## Run with Docker Compose
+## Quick start
 
-Bring an existing Jellyfin server, Remux server, or both. Each viewer signs in to the servers they use. The stack runs the web client and an in-memory WebSocket relay for Connect. It does not install media servers, provision users or proxy video.
+Use **[the full homelab stack](compose.homelab.yaml)** for a new server. It starts Jellybrid, Jellyfin, Remux, the downloader, the live Discover catalog and the Connect relay. Already running your own media servers? Use the [existing server instructions](#use-existing-media-servers) to keep them in place.
+
+### Start a new homelab
+
+Install Git and Docker with the Compose plugin. In a Linux terminal, run the following commands as the account that owns your media folders. The default downloader uses UID 1000.
 
 ```sh
 git clone https://github.com/drluciano/jellybrid.git
 cd jellybrid
+mkdir -p media/movies media/tv secrets
 cp .env.example .env
+chmod 600 .env
+```
+
+For a computer-only trial, leave the addresses alone and use `http://localhost:8099`. To watch on other devices, edit these settings in `.env` before starting.
+
+| Setting | What to enter |
+| --- | --- |
+| `BIND_ADDRESS` | Your server's LAN IPv4 address. The default `127.0.0.1` keeps the services on this computer. |
+| `JELLYBRID_ORIGIN` | The address you will open on the TV or in a browser, including the protocol and port. For example, `http://media.home.arpa:8099`. |
+| `DOWNLOAD_MOVIES`, `DOWNLOAD_TV` | Set both if you already have storage. Use existing movie and series directories on the host. The defaults are `./media/movies` and `./media/tv`. |
+| `TMDB_READ_TOKEN` | Optional [TMDB API Read Access Token](https://www.themoviedb.org/settings/api). One server token enables live Discover across eligible profiles. You can also [mount a private file](#configure-live-discover). Without a token, Discover uses the imported Remux catalog. |
+
+```sh
+docker compose -f compose.homelab.yaml up -d --build --wait
+docker compose -f compose.homelab.yaml ps
+```
+
+Replace `localhost` in these links with your server's LAN address for use on other devices.
+
+1. Open [Jellyfin](http://localhost:8096), create your administrator and add a **Movies** library at `/media/movies` and a **Shows** library at `/media/tv`.
+2. Open [Remux](http://localhost:8097), finish its setup and connect your own metadata, search and stream providers. Enable remote search for profiles using live Discover. For Home, create **Trending Movies**, **Trending Shows**, **New Movies** and **New Shows**. Assign your preferred feeds or availability filters to each.
+3. Open [Jellybrid](http://localhost:8099), choose **Both** and sign in to each server. You can also select just one. Try **Discover → Movies → War → Top rated**. The count identifies the source being browsed.
+4. For an authorized download, open a movie or episode, choose **Stream**, select a release and choose **Download to library**. This requires a Jellyfin administrator and a Remux account with download permission.
+
+The stack starts services and persists their data. You supply the media, provider accounts and individual viewer logins. AIOStreams can be connected as an existing add-on in Remux. Keep initial setup on a trusted network. The sample uses HTTP and includes no public login gateway.
+
+### Use existing media servers
+
+Clone the repository and copy `.env.example` to `.env`. Set the browser addresses for your current servers if they use different hosts or ports. The smallest installation runs Jellybrid and Connect.
+
+```sh
 docker compose up -d --build --wait
 ```
 
-Open [Jellybrid on this computer](http://localhost:8099/) and select a library. Check the containers with `docker compose ps` and the web server at [the health endpoint](http://localhost:8099/health). No Node installation is required on the Docker host.
+To add the two optional workers, fill in the [catalog](#configure-live-discover) and [download](#optional-downloads-to-your-library) settings. Omit either optional file to leave that feature out. Use the same file selection for updates.
 
-### Use a phone, another computer or an LG TV
+```sh
+docker compose -f compose.yaml -f compose.discover.yaml -f compose.downloads.yaml up -d --build --wait
+```
+
+See [first launch](#first-launch), [using the app](#using-the-app) and [LG webOS setup](#lg-webos-launcher) for everyday use.
+
+## Technical guide
+
+### Services and storage
+
+| Service | Full stack address | Responsibility and persistent data |
+| --- | --- | --- |
+| `jellybrid` | Host port 8099 | nginx serves the client and routes `/connect`, `/discover` and `/downloads` internally. `/health` checks the web server. |
+| `jellyfin` | Host port 8096 | Indexes the two read-only media directories. Configuration and cache use the `jellyfin_config` and `jellyfin_cache` volumes. |
+| `remux` | Host port 8097 → container 3000 | Provides search, metadata, stream and subtitle selection. Persists `/data` in `remux_data`. The sample sets `ANALYTICS_ENABLED=false` and leaves RemuxDB available. |
+| `downloads` | Internal port 8081 | Writes media into the two shared directories. Persists the queue in `downloads_state`. |
+| `catalog` | Internal port 8082 | Checks each Remux session and makes TMDB requests with the shared server token. Its bounded metadata cache lives in memory. |
+| `relay` | Internal port 8080 | Holds Connect rooms and pairing state in memory. Restarting this service ends rooms. |
+
+Browsers and TVs connect directly to the media servers for playback. The catalog and downloader use Docker-reachable addresses. In the full stack these default to `http://remux:3000` and `http://jellyfin:8096`. Keep internal container names out of browser settings. The full stack uses the official [Jellyfin container](https://jellyfin.org/docs/general/installation/container/) and [Remux image](https://github.com/lostb1t/remux#docker). Set `JELLYFIN_IMAGE` and `REMUX_IMAGE` to pinned tags or digests for controlled updates. The defaults follow their respective latest tags.
+
+### Client networking
 
 The default bind is loopback only. On a trusted home network, edit `.env` and run the Compose command again. If your server resolves as `media.home.arpa`, use `http://media.home.arpa:8099` as the origin and open that exact address on every device.
 
@@ -33,7 +90,49 @@ For Remux discovery, configure the four library names **Trending Movies**, **Tre
 
 **Network and privacy** — The sample uses plain HTTP. Keep it on a trusted network. It provides no public access gateway. Server addresses are visible to clients. Sign-ins are stored in the browser or TV profile. Keep `.env`, session data, media URLs and pairing keys private. Use a separate media account for each person who wants separate favorites and progress.
 
-To update a clean checkout, run `git pull --ff-only` followed by `docker compose up -d --build --wait`. Restarting the relay ends existing rooms. Use `docker compose down` to stop this stack.
+### Configure live Discover
+
+Use the full stack or include `compose.discover.yaml` with the base stack. For an existing Remux installation, set `DISCOVER_REMUX_URL` to that server's internal HTTP(S) origin. It must be the same instance viewers sign into. Configure `JELLYBRID_ORIGIN` to match the address they use.
+
+The easiest setup is `TMDB_READ_TOKEN` in the private `.env` file. Only the catalog container receives that value. Docker administrators can inspect container environments. For a read-only file mount, leave `TMDB_READ_TOKEN` blank and add these lines to `.env`.
+
+```dotenv
+DISCOVER_SECRETS=./secrets
+TMDB_READ_TOKEN_FILE=/run/secrets/jellybrid/read-token
+```
+
+Create `secrets/read-token` in a private editor and put just the long read access token inside. The catalog reads this file on each request, so replacing its contents rotates the token. The container runs as UID 1000. Give that UID read access and restrict the directory to the token alone. Both `secrets/` and `.env` are excluded from Git and the Docker build context. Avoid sharing rendered Compose configuration with credentials in it.
+
+Each filter change starts at page one. The client sends the selected media type, genre, sort and page to `POST /discover` with its Remux session header. The catalog checks the origin and validates the viewer with `/Users/Me` before using cached data. The fixed TMDB endpoint receives filter parameters and the server token. The browser loads public artwork from `image.tmdb.org`. The catalog caches up to 192 metadata pages for three minutes. Session permissions are checked each time.
+
+| Control | Source and behavior |
+| --- | --- |
+| Popular, Top rated, A–Z | Live [TMDB movie](https://developer.themoviedb.org/reference/discover-movie) or [TV](https://developer.themoviedb.org/reference/discover-tv) Discover with released titles, adult results excluded and 20 results per page. Top rated requires 300 votes, consistent with the Remux feed. A plus after 10,000 indicates the 500-page browsing limit. |
+| Genre | Movies can combine Science Fiction **or** Fantasy and Action **or** Adventure. Shows use their own combined genre IDs. Changing type carries related genres across when possible. |
+| Trending | Scans the weekly ranking in order and filters it by genre. A plus sign indicates more pages. Rare matches can require **Check more trending titles**. |
+| New | Uses your Remux New Movies and New Shows collections when present, preserving custom digital release and episode availability rules. Otherwise uses the indexed digital release or premiere date. |
+| My Movies, My Shows | Browse the signed-in Jellyfin user's indexed titles, including unmatched local media. |
+
+Jellybrid matches each live page to indexed Remux titles by provider ID for saved hearts and progress. Opening an unindexed poster requests a Remux search and requires a matching type and TMDB ID. Stream availability depends on the configured providers. No bulk catalog import is needed.
+
+Restricted profiles, missing tokens and initial provider failures use the signed-in profile's Remux catalog. The client labels the active source. Check remote search, parental controls, tag and library restrictions, the allowed origin and the private token if you expected TMDB. If an individual title fails to open, check the provider ID and remote search on the same account.
+
+### Operation and troubleshooting
+
+Use `docker compose -f compose.homelab.yaml ps` to check service health. For logs, append a service name to `docker compose -f compose.homelab.yaml logs --tail=50`. Keep them private. A healthy container confirms that its process responds. Test an actual genre query and an authorized media file to check the providers.
+
+| Symptom | What to check |
+| --- | --- |
+| TV cannot connect | Use a reachable LAN address for all three web services. Verify DNS, ports, firewall and HTTPS consistency. |
+| Empty Home | Check that the library names in Remux match exactly and the Jellyfin scan has finished. |
+| Download worker fails to start | Mount the storage first, ensure both host folders exist, then check UID 1000 write permission and hard links. |
+| A worker returns 403 | Compare the exact browser origin, protocol and port with `JELLYBRID_ORIGIN`, then check profile permissions. |
+
+Back up the media, named volumes, private settings and secrets before upgrades. Run `git pull --ff-only`, then repeat your original Compose startup command. To stop the full stack, use `docker compose -f compose.homelab.yaml down`. Keep its named volumes for the next start. Let downloads and watch parties finish before recreating workers.
+
+### Private Homepage stream monitor
+
+This optional companion is separate from the public Jellybrid client. [Homepage setup](homepage/README.md) covers dedicated keys, a private proxy route and the dashboard widget. It lists active Jellyfin and Remux sessions, viewer, title, device, playback method, progress and media bitrate. Everyone who can reach the private dashboard can see these details.
 
 ## First launch
 
@@ -49,7 +148,7 @@ Jellybrid prefers local files for new starts. Continue Watching opens the source
 
 ## Optional downloads to your library
 
-The base stack has no library write access. To enable downloads, set the four `DOWNLOAD_*` server and folder values in `.env` following `.env.example`. Use origins reachable from inside Docker and the existing movie and TV directories indexed by Jellyfin. Mount the storage before starting the stack. The worker runs as UID 1000 and needs write access and hard link support in each directory. Keep your media servers' read-only mounts. Use both Compose files for startup and updates.
+The full homelab stack already includes the downloader. When using existing servers, the base stack has no library write access. To enable downloads, set the four `DOWNLOAD_*` server and folder values in `.env` following `.env.example`. Use origins reachable from inside Docker and the existing movie and TV directories indexed by Jellyfin. Mount the storage before starting the stack. The worker runs as UID 1000 and needs write access and hard link support in each directory. Keep your media servers' read-only mounts. Use both Compose files for startup and updates.
 
 ```sh
 docker compose -f compose.yaml -f compose.downloads.yaml up -d --build --wait
@@ -69,7 +168,7 @@ The download endpoint requires a configured browser origin and both sign-ins. Th
 
 In **Both** mode, play a local movie or episode and open **Subtitles → Find online subtitles**. Jellybrid requests English text tracks from your configured Remux providers and keeps the local video playing through Jellyfin. This requires a matching catalog entry. Check the timing if the cut differs and use **Subtitle delay** to adjust it. Online selections apply to playback only.
 
-Open **Discover** to browse the catalog by type, genre and sort order. **Movies** and **Shows** use Remux’s daily Popular ranking by default. You can switch to New, Trending, Top rated or A–Z. New uses the New Movies and New Shows collections when present, falling back to digital release dates for movies and premiere dates for shows. Back restores the filters and selected poster.
+In **Discover**, select the media type, genre or sort to open a centered picker. Use the arrows and OK on a TV. Back returns to the same poster and filters. The count shows whether you are browsing TMDB, Remux or Jellyfin. [Catalog behavior](#configure-live-discover) explains how Popular, New, Trending, Top rated and A–Z work.
 
 With both servers connected, the type menu also offers **My Movies** and **My Shows**. These use Jellyfin’s genres and sort by premiere date, rating, name or play count. Local-only profiles go directly to their Jellyfin library.
 
@@ -149,6 +248,7 @@ Use Node.js 24 and run `npm ci` and `npm run vendor` before local testing. The w
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Token consistency, color pairs, syntax, onboarding, libraries, TV navigation, playback controls, captions, favorites and progress in headless Edge. |
+| `npm run test:catalog` | Genre mapping, sort order, session isolation, fallback behavior, caching, token handling and Homepage session fields. |
 | `npm run test:downloads` | Worker authentication, original-file transfers, scan requests, cancellation, incomplete files and overwrite protection using isolated test directories. |
 | `npm run test:layout` | Seven fixture layouts in Edge. Inspect the captures in `dist/design`. |
 | `node node_modules/playwright-core/cli.js install firefox` | Installs the Firefox binary for browser tests. |
@@ -161,4 +261,4 @@ Before a TV release, use a known title at original quality. Check the television
 
 ## License
 
-Jellybrid is available under the [MIT License](LICENSE). Third-party components retain their own licenses.
+Jellybrid is available under the [MIT License](LICENSE). Third-party components retain their own licenses. The [TMDB mark](https://files.readme.io/29c6fee-blue_short.svg) belongs to TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. See the [TMDB attribution guidelines](https://developer.themoviedb.org/docs/faq).

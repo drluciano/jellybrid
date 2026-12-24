@@ -147,6 +147,9 @@ function poster(x,i,j){
    ([escapeHTML(episode),remaining].filter(Boolean).join(' · ')||escapeHTML(facts(x)))+'</span>');
   if(progress.percent)card.querySelector('.cover').classList.add('inProgress');
   img.src=image(x,x.Type==='Episode'?'Primary':'Backdrop',600)
+ }else if(x.discovery){
+  if(x.poster)img.src='https://image.tmdb.org/t/p/w342'+x.poster;
+  else img.onerror()
  }else img.src=image(x.Type==='Episode'&&x.SeriesId?{Id:x.SeriesId,disk:x.disk,ImageTags:{Primary:x.SeriesPrimaryImageTag}}:x,'Primary',360);return card
 }
 function grid(i){
@@ -163,7 +166,7 @@ function renderGrid(background=false){
  if(tiles.querySelector('.ghosts'))tiles.innerHTML='';
  const cols=columns(),pitch=compactTV?10.98:12.55,rowHeight=compactTV?33.25:37.5;
  const start=Math.max(0,Math.min(Math.floor(r.pos/cols),Math.ceil(r.items.length/cols)-2));
- $('#gridCount').textContent=(r.pos+1)+' / '+r.total;
+ $('#gridCount').textContent=r.discover?discoverCount(r):(r.pos+1)+' / '+r.total;
  for(const card of Array.from(tiles.children)){const y=Math.floor(+card.dataset.n/cols);if(y<start-1||y>start+3)card.remove()}
  for(let n=Math.max(0,(start-1)*cols);n<Math.min(r.items.length,(start+4)*cols);n++){
   if(tiles.querySelector('[data-n="'+n+'"]'))continue;
@@ -172,7 +175,7 @@ function renderGrid(background=false){
  }
  tiles.style.transform='translate3d(0,'+(-rowHeight*start)+'vh,0)';
  if(!background||!document.activeElement.closest('header,#tabs,#trackDialog'))focus(tiles.querySelector('[data-n="'+r.pos+'"]'));
- if(r.pos+3*cols>=r.items.length&&!r.loading&&!r.complete)load(r).then(()=>{if(screen==='grid'&&gridRow()===r)renderGrid(true)}).catch(()=>toast('Unable to load the next page.'))
+ if(r.pos+3*cols>=r.items.length&&!r.loading&&!r.complete&&!r.paused)load(r).then(()=>{if(screen==='grid'&&gridRow()===r)renderGrid(true)}).catch(()=>toast('Unable to load the next page.'))
 }
 function renderRows(background=false){
  if(rows[row]&&!rows[row].items.length){
@@ -282,7 +285,8 @@ function account(confirm=false){
   group('Library')+btn('Refresh libraries','refresh')+(downloadsEnabled()?btn('Downloads','downloads'):'')+btn('Library setup','setup')+
   group('Session')+btn('Sign out','askLogout','danger');
  const accounts=availableServers().map(d=>(d?'Jellyfin':'Remux')+' · '+escapeHTML(serverSession(d).name)).join(' &nbsp; / &nbsp; ');
- page('Account','<p>'+accounts+'</p><div id="account">'+(confirm?'<h2>Sign out of '+(auth&&jelly?'both accounts':'this device')+'?</h2>':'')+actions+'</div>');
+ const credits=window.JELLYBRID_SERVERS.discover&&!confirm?'<aside class="tmdbCredit" aria-label="Credits"><img src="tmdb.svg" alt="TMDB">This product uses the TMDB API but is not endorsed or certified by TMDB.</aside>':'';
+ page('Account','<p>'+accounts+'</p><div id="account">'+(confirm?'<h2>Sign out of '+(auth&&jelly?'both accounts':'this device')+'?</h2>':'')+actions+'</div>'+credits);
  if(confirm)$('#account').dataset.confirm='true';
  else{
   const pref=$('#account .autoPref');
@@ -806,7 +810,16 @@ function action(a){
  case 'discover':if($('#discoverGrid'))focusContent();else{remember();discover()}break;
  case 'filter':discoverMenu(i);break;
  case 'discoverCard':{
-  const r=gridRow();r.pos=Number(i);remember();openCard(r.items[r.pos]);break
+  openDiscovery(gridRow(),Number(i));break
+ }
+ case 'moreTrending':{
+  const r=gridRow();r.paused=false;
+  if(!r.items.length)discover(r);
+  else{
+   const more=$('#tiles .discoverEmpty');if(more)more.remove();
+   pageMore(r,$('#tiles'),renderGrid)
+  }
+  break
  }
  case 'favorites':if(!$('#favoritesGrid'))remember();favorites(0,i);break;
  case 'favoriteCard':favoriteRow.pos=Number(i);remember();detail(favoriteRow.items[Number(i)]);break;
@@ -870,6 +883,7 @@ function stepGrid(step){
  const width=columns(),next=Math.floor(r.pos/width)+step;
  if(r.discover&&step>0&&!r.complete&&r.pos+width>=r.items.length){
   const pos=r.pos,anchor=document.activeElement;
+  r.paused=false;
   if(!r.advancing)r.advancing=load(r).then(()=>{
    if(gridRow()!==r||r.pos!==pos||document.activeElement!==anchor||next*width>=r.items.length)return;
    r.pos=Math.min(r.items.length-1,pos+width);renderGrid()

@@ -20,7 +20,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  const favorites=new Set();
  let failSave=false;
  let checkLibrary=false,fileUnavailable=false,download,moreJobs=[];
- const release='2'.repeat(32),discoveries=[];
+ const release='2'.repeat(32),discoveries=[],liveQueries=[];
  const localId='11111111111111111111111111111111',sourceRequests=[],network=[],localHearts=new Set();
  // Reproduce the ratio of a partial listing to full dialogue, without using
  // any real subtitles. Keep the first two minutes free for timing checks.
@@ -32,6 +32,13 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  const partialText='WEBVTT'+tail(60,105),fullText='WEBVTT\n\n00:00:00.000 --> 00:01:12.050\nSubtitle test\n\n00:01:12.050 --> 00:01:12.900\nNext line\n\n00:01:12.500 --> 00:01:13.000\nOverlap\n\n00:01:13.000 --> 00:01:55.000\nSubtitle test'+tail(1861,4);
  await p.route('**/*',async r=>{
   const url=new URL(r.request().url()),path=url.pathname;
+  if(url.origin==='http://test.local'&&path==='/discover'){
+   const req=r.request(),data=req.postDataJSON();
+   assert.equal(req.headers()['x-remux-token'],'mock');
+   liveQueries.push(data);
+   const items=Array.from({length:20},(_,i)=>({...movie,Id:'tmdb-Movie-'+(20*(data.page-1)+i),discovery:true,ProviderIds:{Tmdb:String(700+20*(data.page-1)+i)}}));
+   return r.fulfill({json:{items,total:368,more:data.page<19,genres:{Movie:['War','Sci-Fi & Fantasy','Action & Adventure'],Series:['War & Politics']}}})
+  }
   if(url.origin==='http://test.local'&&path==='/downloads'){
    const req=r.request(),data=req.postDataJSON();
    assert.equal(req.headers()['x-jellyfin-token'],'jf-token');assert.equal(req.headers()['x-remux-token'],'mock');
@@ -77,6 +84,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    stopped=0;json={PlaybackPositionTicks:0}
   }
   if(path.endsWith('/Items/Resume'))json={Items:stopped?[{...movie,Type:'Episode',SeriesId:'show',SeriesName:show.Name,ParentIndexNumber:2,IndexNumber:1,RunTimeTicks:120e7,UserData:{PlaybackPositionTicks:stopped}}]:[]};
+  if(path==='/Items/Filters2')json={Genres:(url.searchParams.get('IncludeItemTypes')==='Movie'?['Science Fiction','Fantasy','Action','Adventure','War']:['Sci-Fi & Fantasy','Action & Adventure','Western']).map(Name=>({Name}))};
   if(path==='/Genres')json={Items:['Action & Adventure','Drama','Western'].map(Name=>({Name})),TotalRecordCount:3};
   if(path==='/Items'&&url.searchParams.get('Limit')==='48'){
    const params=url.searchParams,start=Number(params.get('StartIndex')),source=params.get('IncludeItemTypes')==='Movie'?movie:show;
@@ -91,6 +99,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    const Items=[movie,show].filter(x=>favorites.has(x.Id)&&url.searchParams.get('IncludeItemTypes').includes(x.Type)).map(x=>({...x,UserData:{IsFavorite:true}}));
    json={Items,TotalRecordCount:Items.length}
   }
+  if(path==='/Items'&&url.searchParams.get('AnyProviderIdEquals')==='Tmdb.700')json={Items:[{...movie,ProviderIds:{Tmdb:'700'}}],TotalRecordCount:1};
   if(checkLibrary&&path==='/Items'&&disk){
    const Items=[{...movie,Id:'diskmovie',Name:'Private movie',ProviderIds:{Tmdb:'42'}},{...show,Id:'localshow',ProviderIds:{Imdb:'tt123'}},{...show,Id:'custom',Name:'Winter Tide Recut'}]
     .filter(x=>url.searchParams.get('IncludeItemTypes').includes(x.Type)&&(!url.searchParams.has('Filters')||localHearts.has(x.Id)))
@@ -237,6 +246,17 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await p.click('header [data-action=discover]');await p.waitForSelector('#discoverGrid .poster');
  assert.equal(discoveries.at(-1).get('SortBy'),'PopularityDay');
  await focused('[data-action="filter:kind"]');
+ const selectFilter=async(k,label)=>{
+  await p.click('[data-action="filter:'+k+'"]');
+  await p.locator('.discoverMenu .trackList button').filter({hasText:new RegExp('^'+label+'$')}).click();
+  await p.waitForSelector('#discoverGrid .poster')
+ };
+ await selectFilter('genre','Sci-Fi & Fantasy');
+ assert.equal(discoveries.at(-1).get('Genres'),'Science Fiction|Fantasy');
+ await selectFilter('genre','Action & Adventure');
+ assert.equal(discoveries.at(-1).get('Genres'),'Action|Adventure');
+ await selectFilter('genre','All genres');
+ await key('ArrowLeft');
  await key('Enter');await key('ArrowDown');await key('Enter');await p.waitForSelector('#discoverGrid .poster');
  assert.equal(discoveries.at(-1).get('IncludeItemTypes'),'Series');
  await key('ArrowRight');await key('Enter');await p.waitForSelector('.discoverMenu [data-index="0"]:focus');
@@ -253,6 +273,18 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await p.click('[data-action="filter:genre"]');
  await p.locator('.discoverMenu button').filter({hasText:'Western'}).click();await p.waitForSelector('#discoverGrid .discoverEmpty');
  await key('Escape');await p.waitForSelector('#row0 .poster:focus');
+ await p.evaluate(()=>{window.JELLYBRID_SERVERS.discover=true});
+ await p.click('header [data-action=discover]');await p.waitForSelector('#discoverGrid .poster');
+ await selectFilter('genre','War');await selectFilter('sort','Top rated');
+ await p.waitForFunction(()=>gridRow().items.length===40);
+ assert.deepEqual(liveQueries.filter(x=>x.sort==='CommunityRating'),[1,2].map(page=>({kind:'Movie',genre:'War',sort:'CommunityRating',page})));
+ assert.match(await p.textContent('#gridCount'),/368/);
+ await key('ArrowDown');await key('Enter');await p.waitForSelector('#favorite');
+ assert.equal(await p.evaluate(()=>current.Id),'movie');
+ await key('Escape');await p.waitForSelector('#tiles [data-n="0"]:focus');
+ assert.equal(await p.textContent('[data-action="filter:genre"]'),'War');
+ await key('Escape');await p.waitForSelector('#row0 .poster:focus');
+ await p.evaluate(()=>{window.JELLYBRID_SERVERS.discover=false});
  console.log('PASS: Discover remote navigation, server genre filter, verified new shows, paging, title return and empty results');
  await hover('header [data-action=search]');
  await hover('#row0 .viewAll');

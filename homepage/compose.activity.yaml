@@ -1,0 +1,23 @@
+services:
+  activity:
+    image: node:24-alpine
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    command: ["node","/app/activity.cjs"]
+    environment:
+      JELLYFIN_URL: ${ACTIVITY_JELLYFIN_URL:?Set the internal Jellyfin origin}
+      REMUX_URL: ${ACTIVITY_REMUX_URL:?Set the internal Remux origin}
+    volumes:
+      - ./activity.cjs:/app/activity.cjs:ro
+      - ${ACTIVITY_KEYS:?Set the directory containing the two API keys}:/run/keys:ro
+    ports:
+      - "127.0.0.1:3081:3081"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3081/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      start_period: 5s
+      timeout: 5s
+      retries: 3

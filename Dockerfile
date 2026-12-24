@@ -18,6 +18,12 @@ RUN mkdir /state && chown node:node /state
 USER node
 CMD ["node","downloads.cjs"]
 
+FROM node:24-alpine AS catalog
+WORKDIR /app
+COPY catalog.cjs ./
+USER node
+CMD ["node","catalog.cjs"]
+
 FROM nginx:alpine AS frontend
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY web/ /usr/share/nginx/html/

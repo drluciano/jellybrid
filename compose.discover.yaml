@@ -1,0 +1,26 @@
+services:
+  jellybrid:
+    environment:
+      JELLYBRID_DISCOVER: "true"
+  catalog:
+    build:
+      context: .
+      target: catalog
+    restart: unless-stopped
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      JELLYBRID_ORIGIN: ${JELLYBRID_ORIGIN:-http://localhost:8099}
+      REMUX_URL: ${DISCOVER_REMUX_URL:-http://remux:3000}
+      TMDB_READ_TOKEN: ${TMDB_READ_TOKEN:-}
+      TMDB_READ_TOKEN_FILE: ${TMDB_READ_TOKEN_FILE:-}
+    volumes:
+      - ${DISCOVER_SECRETS:-./secrets}:/run/secrets/jellybrid:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8082/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      start_period: 6s
+      timeout: 5s
+      retries: 3

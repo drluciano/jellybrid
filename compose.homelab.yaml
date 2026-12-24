@@ -1,0 +1,48 @@
+# Standalone full installation. Defaults to loopback and local media directories.
+services:
+  jellybrid:
+    extends: {file: compose.yaml, service: jellybrid}
+    environment:
+      JELLYBRID_DOWNLOADS: "true"
+      JELLYBRID_DISCOVER: "true"
+    depends_on:
+      downloads:
+        condition: service_healthy
+  relay:
+    extends: {file: compose.yaml, service: relay}
+  catalog:
+    extends: {file: compose.discover.yaml, service: catalog}
+  downloads:
+    extends: {file: compose.downloads.yaml, service: downloads}
+  jellyfin:
+    image: ${JELLYFIN_IMAGE:-jellyfin/jellyfin:latest}
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8096:8096"
+    volumes:
+      - jellyfin_config:/config
+      - jellyfin_cache:/cache
+      - type: bind
+        source: ${DOWNLOAD_MOVIES:-./media/movies}
+        target: /media/movies
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DOWNLOAD_TV:-./media/tv}
+        target: /media/tv
+        read_only: true
+        bind: {create_host_path: false}
+  remux:
+    image: ${REMUX_IMAGE:-ghcr.io/lostb1t/remux:latest}
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8097:3000"
+    environment:
+      ANALYTICS_ENABLED: "false"
+    volumes:
+      - remux_data:/data
+volumes:
+  downloads_state:
+  jellyfin_config:
+  jellyfin_cache:
+  remux_data:
