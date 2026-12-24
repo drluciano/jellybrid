@@ -155,7 +155,7 @@ html{--mint:var(--jb-state-primary);--soft:var(--jb-text-soft);background:var(--
  .web .setupModes button+button{margin-top:.42rem}
  .web .setupModes strong{font-size:1rem}
  .web .setupModes small{font-size:.84rem;margin-top:.25rem}
- .web .setupModes .remoteSetup:not(:focus){min-height:2.4rem}
+ .web .setupModes .remoteSetup{min-height:2.4rem}
  .web .login p{margin:.45rem 0}
  .web .panel{padding:1rem}
  .web .panel input,.web .panel button{margin-top:.4rem}

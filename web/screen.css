@@ -8,7 +8,7 @@ header .navButton svg{margin-right:.5em}
 header .navButton span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header>.navButton:last-child{border-radius:3rem;background:var(--jb-bg-control);color:var(--jb-text-main);padding:.65rem 1rem}
 header>.navButton:last-child svg{color:var(--mint)}
-header>.navButton:last-child:focus svg,header>.navButton:last-child.pointed svg{color:inherit}
+body:not(.usingCursor) header>.navButton:last-child:focus svg,header>.navButton:last-child.pointed svg{color:inherit}
 header .brand{margin-right:2rem}
 header button[data-action=connect].connectedNow{color:var(--mint)}
 .wide .cover{height:12.2vw}
@@ -41,7 +41,7 @@ header button[data-action=connect].connectedNow{color:var(--mint)}
 #cinema.choosing #episodePrompt{display:none}
 #cinema #episodePrompt button{font-size:1rem;padding:.7rem 1.1rem;white-space:nowrap}
 #cinema #episodePrompt button:first-child{background:var(--jb-text-main);color:#000000;overflow:hidden;display:block;text-overflow:ellipsis}
-#cinema #episodePrompt button:focus,#cinema #episodePrompt button.pointed{background:var(--mint);color:#000000}
+body:not(.usingCursor) #cinema #episodePrompt button:focus,#cinema #episodePrompt button.pointed{background:var(--mint);color:#000000}
 #cinema #topline .extra{background:#0e0e0fe0;padding:.72rem;margin-left:.65rem}
 #topline #now{flex:1}
 #cinema #topline .extra.pointed,body:not(.usingCursor) #cinema .navmode #topline .extra:focus{background:var(--mint);color:#000000}
@@ -96,12 +96,13 @@ header button[data-action=connect].connectedNow{color:var(--mint)}
 .web .auth{overflow-y:auto}
 .web .auth .brand{font-size:1.65rem}
 .web .setupModes button{border:1px solid #b4eef01f}
-.web .setupModes .remoteSetup:not(:focus):not(.pointed){background:transparent;border:0;padding:.5rem 0;color:var(--mint);font-size:.93rem;justify-content:center}
+.web #app .setupModes .remoteSetup{border:0;padding:.5rem 0;font-size:.93rem;justify-content:center}
+.web .usingCursor .setupModes .remoteSetup:not(.pointed),.web .setupModes .remoteSetup:not(:focus):not(.pointed){background:transparent;color:var(--mint)}
 .web .webHome:has(.shelf) #hero{isolation:isolate}
 .web #app.webHome .poster img{pointer-events:none}
 .web .poster .bar{min-width:0}
 .web #streamList button[aria-pressed=true]{background:var(--jb-bg-selected)}
-.web #streamList button:focus small{color:#dedee0}
+.web body:not(.usingCursor) #streamList button:focus small,.web #streamList button.pointed small{color:#dedee0}
 .web body.playing #status{max-width:90vw}
 .web .login,.web .setupBody{max-width:78rem;margin:clamp(2rem,12vh,12rem) auto 0;gap:3rem}
 .web .panel .code{font-size:clamp(2.3rem,4.2vw,4.8rem)}

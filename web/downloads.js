@@ -72,11 +72,11 @@ function openDownloads(confirm){
  const overlay=document.createElement('div');
  overlay.id='trackDialog';overlay.className='downloads';
  overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="downloadsTitle"><div class="streamHeading"><h2 id="downloadsTitle">Downloads</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div role="status" id="downloadStatus"></div><div id="downloadBody"></div></section>';
- presentLayer(overlay);clearPointer();
+ presentLayer(overlay);
  const body=$('#downloadBody');
  let timer,stamp=0;
  function close(){
-  clearTimeout(timer);clearPointer();dismissLayer(overlay);focus(trigger)
+  clearTimeout(timer);dismissLayer(overlay);focus(trigger)
  }
  function render(jobs,moved,restoreId){
   const active=document.activeElement,previous=active.dataset,scroll=body.scrollTop;

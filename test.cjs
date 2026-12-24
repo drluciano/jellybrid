@@ -255,6 +255,28 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  assert.equal(discoveries.at(-1).get('Genres'),'Science Fiction|Fantasy');
  await selectFilter('genre','Action & Adventure');
  assert.equal(discoveries.at(-1).get('Genres'),'Action|Adventure');
+ // Crossing a gap must not flash the focused option behind the pointer.
+ await p.click('[data-action="filter:genre"]');
+ const genre='.discoverMenu .trackList button',selectedGenre=genre+'[aria-pressed=true]';
+ await p.waitForSelector(selectedGenre+':focus');
+ const selectionStyle=()=>p.locator(selectedGenre).evaluate(el=>{
+  const style=getComputedStyle(el);return [style.backgroundColor,style.color,style.boxShadow]
+ });
+ const firstGenre=genre+'[data-index="0"]',secondGenre=genre+'[data-index="1"]';
+ await hover(firstGenre);
+ const selectedStyle=await selectionStyle();
+ assert.equal(selectedStyle[2],'none');
+ const left=await p.locator(firstGenre).boundingBox(),right=await p.locator(secondGenre).boundingBox();
+ assert(right.x>left.x+left.width);
+ await p.mouse.move((left.x+left.width+right.x)/2,left.y+left.height/2);
+ assert.equal(await p.locator('.pointed').count(),0);
+ await focused(selectedGenre);
+ assert.deepEqual(await selectionStyle(),selectedStyle,'selected genre flashed in the gap');
+ await hover(secondGenre);
+ await key('ArrowUp');
+ assert.equal(await p.locator('.pointed').count(),0);
+ assert(await p.locator('.discoverMenu :focus').evaluate(el=>getComputedStyle(el).boxShadow!=='none'));
+ await key('Escape');
  await selectFilter('genre','All genres');
  await key('ArrowLeft');
  await key('Enter');await key('ArrowDown');await key('Enter');await p.waitForSelector('#discoverGrid .poster');
@@ -292,7 +314,17 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  assert(await p.locator('#row0 [data-n="2"] .cover').evaluate(el=>getComputedStyle(el).boxShadow!=='none'));
  assert(await p.locator('#row0 [data-n="0"] .cover').evaluate(el=>getComputedStyle(el).boxShadow==='none'));
  await focused('#row0 [data-n="0"]');
+ const cursorVisibility=visibility=>p.evaluate(visibility=>document.dispatchEvent(new CustomEvent('cursorStateChange',{detail:{visibility}})),visibility);
+ const firstRing=()=>p.locator('#row0 [data-n="0"] .cover').evaluate(el=>getComputedStyle(el).boxShadow);
+ await p.mouse.move(20,20);
+ assert.equal(await firstRing(),'none');
+ await cursorVisibility(false);
+ assert.notEqual(await firstRing(),'none');
+ await cursorVisibility(true);
+ assert.equal(await firstRing(),'none');
+ await hover('#row0 [data-n="2"]');
  await wheel(120,'#row1 [data-n="0"]');
+ assert.equal(await p.locator('.pointed,body.usingCursor').count(),0);
  await p.mouse.move(20,20);
  await wheel(-120,'#row0 [data-n="0"]');
  await p.evaluate(()=>{
@@ -477,6 +509,9 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   await key('ArrowUp');await focused('#toggle');await key('ArrowUp');await focused('#leave');
   await key('ArrowDown');await focused('#toggle');await key('ArrowLeft');await focused('#prev');
   assert.equal(await p.locator('#prev').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+  await hover('#next');await p.waitForTimeout(180);
+  await focused('#prev');
+  assert.equal(await p.locator('#prev').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
   await key('ArrowRight');await key('ArrowDown');await focused('#seek');
   await key('ArrowDown');await key('ArrowRight');await key('Enter');
   await p.waitForSelector('#picker');await audit('14-subtitles');

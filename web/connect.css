@@ -7,8 +7,8 @@
 #connection .solid{fill:currentColor;stroke:none}
 #connection button{background:var(--jb-bg-raised)}
 #connection button.danger{background:#392534;color:#ffb8c6}
-#connection button.emphasis,#connection [data-cmd=ok],#connection button:hover,#connection button:focus{background:var(--mint);color:#000000}
-#connection button:focus,#connection input:focus{box-shadow:0 0 0 .14rem #000000,0 0 0 .25rem var(--mint)}
+#connection button.emphasis,#connection [data-cmd=ok],#connection button.pointed,body:not(.usingCursor) #connection button:focus{background:var(--mint);color:#000000}
+body:not(.usingCursor) #connection button:focus,#connection input:focus{box-shadow:0 0 0 .14rem #000000,0 0 0 .25rem var(--mint)}
 #connection .connectTitle button{padding:.55rem;border-radius:50%;width:2.4rem;height:2.4rem;font-size:1.4rem;line-height:1}
 #connection [data-do=menu]{margin-right:.7rem}
 #connection section>button{display:block;margin-top:.8rem;width:100%;text-align:left;padding:1rem}

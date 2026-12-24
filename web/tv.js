@@ -335,7 +335,7 @@ const removeButton=()=>btn('Remove from Continue Watching','removeResume','remov
 function confirmRemoval(){
  if(loading||!current||!progressOf(current).ticks||$('#trackDialog'))return;
  const item=current,overlay=document.createElement('div');
- clearPointer();overlay.id='trackDialog';
+ overlay.id='trackDialog';
  overlay.innerHTML='<section role="alertdialog" aria-modal="true" aria-labelledby="removeHeading" aria-describedby="removeHint">'+
   '<h2 id="removeHeading">Remove from Continue Watching?</h2><p id="removeHint">This clears the saved position for <strong>'+escapeHTML(caption(item))+'</strong> on all devices using this profile. Your library and watched status stay the same.</p>'+
   '<div class="trackList"><button data-close>Cancel</button><button class="danger" data-remove>Remove</button></div></section>';
@@ -365,7 +365,7 @@ function confirmRemoval(){
    }
    if(lastStopped===itemKey(item))lastStopped=null;
    previousPlays.delete(itemKey(item));
-   clearPointer();dismissLayer(overlay);
+   dismissLayer(overlay);
    if($('.watchActions')){
     $('.watchActions').innerHTML='<button class="primaryPlay" data-action="play">'+icon('play')+'Play</button>'+downloadControl();
     focus($('.primaryPlay'))
@@ -644,7 +644,6 @@ function highlightStream(pos,move=true){
  if(onTV)focus(target);else webFocus(target,!target.matches(':hover'))
 }
 function closeStreams(index){
- clearPointer();
  clearTimeout(info.picker.timer);dismissLayer($('#streams'));delete info.picker;
  if(index!=null&&$('.primaryPlay[data-action=streams]')){
   if($('.versionNotice'))$('.versionNotice').remove();
@@ -688,7 +687,6 @@ function trackName(t){
 }
 function openTrackMenu(key){
  if(loading)return;
- clearPointer();
  const control=$('#'+key),list=info.trackChoices[key];
  const overlay=document.createElement('div');overlay.id='trackDialog';
  overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="trackHeading"><div class="streamHeading"><h2 id="trackHeading">'+(key==='audio'?'Audio':'Subtitles')+'</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div class="trackList">'+list.map(t=>{
@@ -705,7 +703,7 @@ function openTrackMenu(key){
    if(key==='sub')info.explicitSubtitle=true;
    control.value=t.Index;control.querySelector('strong').textContent=trackName(t)
   }
-  clearPointer();dismissLayer(overlay);focus(control)
+  dismissLayer(overlay);focus(control)
  };
  focusTrack(overlay.querySelector('[aria-pressed=true]')||overlay.querySelector('[data-index]'))
 }
@@ -877,23 +875,24 @@ function action(a){
  }
 }
 app.onclick=e=>{if(e.target.matches('.desc.expandable'))e.target.classList.toggle('expanded');const b=e.target.closest('[data-action]');if(b)action(b.dataset.action);else if(player)toggle()};
-// LG remotes can leave a stationary cursor over a control after a D-pad press.
-// Only real movement reactivates the pointer highlight.
+// Hover has a target only over a control. Pointer mode also spans gaps,
+// screen changes and dialogs, while DOM focus stays ready for the D-pad.
 let pointed=null;
-function clearPointer(next){
- if(!pointed)return;
- if(!next)document.body.classList.remove('usingCursor');
- pointed.classList.remove('pointed');
- // Keep the preview stable while the pointer travels from a poster to its actions.
+function clearPointer(){
+ if(pointed)pointed.classList.remove('pointed');
  pointed=null
 }
+function showNavigationFocus(){
+ clearPointer();
+ document.body.classList.remove('usingCursor')
+}
 function pointAt(e){
- if(e.pointerType==='touch')return;
+ if(e.pointerType==='touch'||e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)return;
  const target=e.target.closest('button,select,input,#seek');
+ document.body.classList.toggle('usingCursor',true);
  if(pointed===target)return;
- clearPointer(target);
+ clearPointer();
  if(!target)return;
- document.body.classList.add('usingCursor');
  pointed=target;target.classList.add('pointed');
  if(target.hasAttribute('data-stream')){
   const p=info.picker,pos=p.ids.indexOf(Number(target.dataset.stream));
@@ -903,9 +902,14 @@ function pointAt(e){
   showHero(r,r.items[Number(target.dataset.n)])
  }
 }
-app.addEventListener('mousemove',pointAt);
-app.addEventListener('pointermove',pointAt);
-app.addEventListener('mouseleave',()=>clearPointer());
+// Connect lives outside #app. Handle both layers, including a click after
+// using the D-pad with the cursor stationary over a button.
+for(const type of ['mousemove','pointermove','pointerdown'])document.addEventListener(type,pointAt);
+document.addEventListener('mouseleave',clearPointer);
+if(onTV)document.addEventListener('cursorStateChange',e=>{
+ if(e.detail&&e.detail.visibility)document.body.classList.add('usingCursor');
+ else showNavigationFocus()
+});
 function stepShelf(step,allowHeader){
  let next=row+step;
  while(rows[next]&&!rows[next].items.length)next+=step;
@@ -947,7 +951,7 @@ function wheelNavigate(e){
  const time=performance.now();
  if(lastWheel&&lastWheel.type!==e.type&&lastWheel.step===step&&time-lastWheel.time<45)return;
  lastWheel={type:e.type,step,time};
- clearPointer();
+ showNavigationFocus();
  const el=document.activeElement;
  if(screen==='setup'){focus(step>0?el.nextElementSibling:el.previousElementSibling);return}
  if(editor){subtitleKey(k);return}
@@ -1037,7 +1041,7 @@ function pageKey(k,el){
  if(k===40)focus($('#season')?$('.choice'):el.nextElementSibling)
 }
 document.addEventListener('keydown',e=>{
- clearPointer();
+ showNavigationFocus();
  const k=e.keyCode,el=document.activeElement;
  if(!onTV&&k===27&&fullscreenActive()){e.preventDefault();toggleFullscreen();return}
  if($('#connection'))return;

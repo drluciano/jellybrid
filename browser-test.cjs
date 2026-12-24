@@ -82,6 +82,24 @@ async function page(b,w,h){
  await p.reload();await p.waitForSelector('#row2 .poster');
  return p
 }
+async function checkConnectionFocus(p){
+  // Connect sits outside #app. The stationary mouse must not compete with
+  // the keyboard, or let a modal's initial focus flash between buttons.
+  await click(p,'header [data-action=connect]');
+  const party=p.locator('#connection [data-do=view][data-mode=party]');
+  const remote=p.locator('#connection [data-do=view][data-mode=remote]');
+  const ring=button=>button.evaluate(el=>getComputedStyle(el).boxShadow!=='none');
+  await party.hover();assert(await ring(party));
+  await p.hover('#connectHeading');
+  assert(await party.evaluate(el=>el.matches(':focus')));
+  assert(!await ring(party));
+  await remote.hover();assert(await ring(remote)&&!await ring(party));
+  await p.keyboard.press('ArrowUp');
+  assert(await ring(p.locator('#connection [data-do=close]'))&&!await ring(remote));
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#connection',{state:'detached'});
+  console.log('PASS Connect pointer and keyboard handoff');
+}
 async function shot(p,name){
  await p.waitForTimeout(300);
  await p.screenshot({path:'dist/'+name+'.png'})
@@ -106,6 +124,7 @@ async function run(){
   await click(p,'.fullPage');
   await p.waitForSelector('.fullPage[aria-label="Enter fullscreen"]');
   console.log('PASS browser fullscreen entry and exit');
+  await checkConnectionFocus(p);
   const phone=await page(browser,390,844);
   await shot(phone,'mobile-check');await phone.waitForSelector('.fullPage');
   assert.equal(await phone.locator('#app').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);

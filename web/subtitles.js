@@ -144,7 +144,6 @@ function applyCaptionStyle(root,s){
 }
 
 function editorPanel(p,kind,heading,html,trigger){
- clearPointer();
  const panel=document.createElement('section');
  panel.id='subtitleEditor';panel.className=kind;panel.setAttribute('role','dialog');
  panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',heading);
@@ -157,7 +156,7 @@ function editorPanel(p,kind,heading,html,trigger){
   if(!button)return;
   focus(button);
   if(button.hasAttribute('data-done')){
-   clearPointer();dismissLayer(panel);
+   dismissLayer(panel);
    if(p){$('#cinema').classList.remove(kind);controls()}
    focusTrack($(trigger));return
   }

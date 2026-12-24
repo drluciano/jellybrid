@@ -243,9 +243,9 @@ body:not(.usingCursor) #hero .heroHeart:focus svg,#hero .heroHeart.pointed svg{s
 #cinema #timeline{font-weight:400;font-variant-numeric:tabular-nums}
 #cinema #seekline{height:.18rem}
 #cinema #thumb{width:.78rem;height:.78rem;box-shadow:none}
-#cinema #seek:focus #thumb,#cinema #seek.pointed #thumb,#cinema #hud.preview #thumb{width:1.02rem;height:1.02rem}
-#cinema #hud #transport button.pointed,#cinema .navmode #transport button:focus,
-#cinema #hud #topline button.pointed,#cinema .navmode #topline button:focus{background:var(--mint);color:black}
+body:not(.usingCursor) #cinema #seek:focus #thumb,#cinema #seek.pointed #thumb,#cinema #hud.preview #thumb{width:1.02rem;height:1.02rem}
+#cinema #hud #transport button.pointed,body:not(.usingCursor) #cinema .navmode #transport button:focus,
+#cinema #hud #topline button.pointed,body:not(.usingCursor) #cinema .navmode #topline button:focus{background:var(--mint);color:black}
 @media(prefers-reduced-motion:reduce){
  .tv .poster,.tv .rail,.tv .backdrop,.tv .cover,.tv #tiles{animation:none;transition:none}
 }

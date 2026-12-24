@@ -31,9 +31,10 @@ function readInvite(){
 }
 window.addEventListener('hashchange',readInvite);
 function openConnect(mode,code){
+ clearPointer();
  let panel=$('#connection');
  if(!panel){
-  returnFocus=document.activeElement;clearPointer();
+  returnFocus=document.activeElement;
   panel=document.createElement('div');panel.id='connection';
   panel.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="connectHeading"></section>';
   document.body.appendChild(panel);app.setAttribute('inert','');
@@ -110,7 +111,7 @@ function openConnect(mode,code){
 }
 function closeConnect(){
  const panel=$('#connection');if(!panel)return;
- panel.remove();app.removeAttribute('inert');
+ clearPointer();panel.remove();app.removeAttribute('inert');
  if(returnFocus&&returnFocus.isConnected)focus(returnFocus);
  returnFocus=null;if(player){controls();resumeCountdown(player)}
 }

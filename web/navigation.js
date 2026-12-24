@@ -33,7 +33,7 @@ async function collectionMenu(key,control,heading,selected,choices,select){
   e.stopPropagation();
   const b=e.target.closest('button');
   if(!b&&e.target!==overlay)return;
-  clearPointer();dismissLayer(overlay);
+  dismissLayer(overlay);
   if(b&&b.dataset.index!=null){
    const value=options[Number(b.dataset.index)][0];
    if(value!==selected||!gridRow().items.length){select(value);return}
@@ -276,11 +276,11 @@ function back(){
 }
 
 function presentLayer(panel){
- app.appendChild(panel);
+ clearPointer();app.appendChild(panel);
  for(const el of app.querySelectorAll('header,#surface'))el.setAttribute('inert','')
 }
 function dismissLayer(panel){
- panel.remove();
+ clearPointer();panel.remove();
  for(const el of app.querySelectorAll('header,#surface'))el.removeAttribute('inert')
 }
 function cycleFocus(root,reverse){
