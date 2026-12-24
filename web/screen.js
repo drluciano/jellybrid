@@ -10,7 +10,7 @@ Object.assign(symbols,{
  advance:'<path d="m5 5 11 7-11 7ZM19 5v14"/>'
 });
 function fullscreenActive(){
- return !!(document.fullscreenElement||document.webkitFullscreenElement||player&&player.video.webkitDisplayingFullscreen)
+ return !!(document.fullscreenElement||document.webkitFullscreenElement||player&&(player.videoOnly||player.video.webkitDisplayingFullscreen))
 }
 function canExpandPage(){
  return !!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
@@ -36,11 +36,20 @@ async function toggleFullscreen(){
   if(v&&v.webkitDisplayingFullscreen)v.webkitExitFullscreen();
   else if(fullscreenActive())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
   else if(canExpandPage())await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
-  else if(v&&v.webkitEnterFullscreen)v.webkitEnterFullscreen();
+  else if(v&&v.webkitEnterFullscreen){
+   // Install the text track synchronously, before WebKit takes the video.
+   const p=player;
+   videoFullscreen(p,true);
+   try{await v.webkitEnterFullscreen()}catch(err){videoFullscreen(p,false);throw err}
+  }
   syncFullscreen()
  }catch(_){toast('Fullscreen is unavailable in this browser.')}
 }
-if(!onTV)for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,syncFullscreen);
+if(!onTV)for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,()=>{
+ const element=document.fullscreenElement||document.webkitFullscreenElement;
+ if(player)videoFullscreen(player,element===player.video||!element&&!!player.video.webkitDisplayingFullscreen);
+ syncFullscreen()
+});
 function navButton(action,title,selected){
  return '<button data-action="'+action+'" aria-label="'+escapeHTML(title)+'" class="navButton'+(selected?' active':'')+'">'+icon(action)+'<span>'+escapeHTML(title)+'</span></button>'
 }

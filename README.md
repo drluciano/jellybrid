@@ -73,7 +73,7 @@ Search shows a grid of posters with the year, media type and source. Use the arr
 
 On a computer or phone, open your Jellybrid address in a browser and sign in. The desktop layout uses native scrolling, sideways swipes and shelf arrows. Phones use bottom navigation and a three-column grid. Browser playback can use the server's H.264/AAC HLS output through the locally hosted hls.js library. A server capable of converting the source is required for incompatible formats.
 
-Use **Enter fullscreen** in the browser navigation or player, then **Exit fullscreen** to return. On phones that only support fullscreen video, the control appears in the player and opens the native video view. The TV app omits these controls.
+Use **Enter fullscreen** in the browser navigation or player, then **Exit fullscreen** to return. On phones that only support fullscreen video, the control appears in the player and opens the native video view. Jellybrid passes the selected text track and its delay to the native player. Your device controls the appearance there. Jellybrid restores your caption styling on exit. The TV app omits these controls.
 
 Home, Search, Library, Favorites and Connect stay in the same places throughout browsing. On LG and wide desktops, move Left to the side menu and Right to return to the content. Phones keep the five controls at the bottom. Back sits inside the page. The app honors the device’s reduced motion setting.
 
@@ -148,6 +148,7 @@ Use Node.js 24 and run `npm ci` and `npm run vendor` before local testing. The w
 | `npm run test:downloads` | Worker authentication, original-file transfers, scan requests, cancellation, incomplete files and overwrite protection using isolated test directories. |
 | `npm run test:layout` | Seven fixture layouts in Edge. Inspect the captures in `dist/design`. |
 | `node node_modules/playwright-core/cli.js install firefox` | Installs the Firefox binary for browser tests. |
+| `npm run test:fullscreen` | With Playwright WebKit and Microsoft Edge installed, checks native fullscreen caption transitions under iPhone and Pixel device profiles. The optional MP4 fixture also checks timed cues during seeks on Edge. |
 | `npm run test:browser` | With FFmpeg on PATH, plays a generated HLS clip and exercises the relay with two isolated browser sessions. |
 
 Set `BROWSER=chrome` for the TV simulation on Chrome or `TEST_EDGE=1` for the browser test on Edge. For the optional TV playback fixture, supply a 120-second MP4 as `dist/clip.mp4`. Without it the media request exercises the error path. To test an existing deployment, set `TEST_DEPLOYED=1`, set `JELLYBRID_ORIGIN` to its exact address, and set `JELLYFIN_URL` if using a custom backend. The browser test uses simulated media responses and a real relay.

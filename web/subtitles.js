@@ -45,9 +45,45 @@ function delayLabel(p){
  const ms=delayOf(p);
  return (ms<0?'−':ms>0?'+':'')+(Math.abs(ms)/1000).toFixed(1)+' s'
 }
+// In native video fullscreen the page overlay is outside the visible surface.
+// Hand the already parsed text to the video clock. Reuse one track per video
+// because addTextTrack has no matching removeTextTrack method.
+function syncVideoCaptions(p){
+ const v=p.video;
+ const active=p.videoOnly&&p.cueIndex;
+ if(!active&&!p.fullscreenTrack)return;
+ try{
+  const track=p.fullscreenTrack||(p.fullscreenTrack=v.addTextTrack('subtitles','Jellybrid'));
+  const delay=delayOf(p)/1000;
+  if(p.fullscreenCues!==p.cueIndex||p.fullscreenDelay!==delay){
+   track.mode='hidden';
+   const cues=track.cues;
+   for(let i=cues.length-1;i>=0;i--)track.removeCue(cues[i]);
+   if(active)for(const cue of p.cueIndex){
+    const start=Math.max(0,cue.startTime+delay),end=cue.endTime+delay;
+    if(end<=start)continue;
+    // The parser already removed formatting and decoded entities. Prevent
+    // literal brackets and ampersands from becoming WebVTT markup.
+    const text=cue.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    track.addCue(new VTTCue(start,end,text))
+   }
+   p.fullscreenCues=active?p.cueIndex:null;p.fullscreenDelay=delay
+  }
+  track.mode=active?'showing':'disabled'
+ }catch(_){
+  if(p.fullscreenTrack)p.fullscreenTrack.mode='disabled';
+  p.fullscreenCues=null
+ }
+}
+function videoFullscreen(p,active){
+ if(player!==p||!!p.videoOnly===active)return;
+ p.videoOnly=active;
+ syncVideoCaptions(p);renderCaptions(p)
+}
 function renderCaptions(p){
  if(player!==p||!p.cueIndex)return;
  clearTimeout(p.cueTimer);
+ if(p.videoOnly&&p.fullscreenCues){p.overlay.hidden=true;return}
  const list=p.cueIndex,v=p.video,t=v.currentTime-delayOf(p)/1000;
  let lo=0,hi=list.length;
  while(lo<hi){
@@ -176,6 +212,7 @@ function openSubtitleDelay(p){
  panel.adjust=(button,step)=>{
   const delay=button.hasAttribute('data-shift')?Math.min(600000,Math.max(-600000,delayOf(p)+step*100)):0;
   p.delays.set(delayKey(p),delay);
+  if(p.videoOnly)syncVideoCaptions(p);
   renderCaptions(p);refresh()
  };
  refresh()

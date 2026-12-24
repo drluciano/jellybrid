@@ -220,7 +220,7 @@ function resolveTrack(source,previous,type,config,allowBurn=false){
  return preferredTrack(list,config,subtitle,subtitle?source.DefaultSubtitleStreamIndex:source.DefaultAudioStreamIndex,source.local)
 }
 function tvCaptions(p){
- return Array.from(p.video.textTracks).filter(t=>['subtitles','captions'].includes(t.kind)).map((t,i)=>({
+ return Array.from(p.video.textTracks).filter(t=>t!==p.fullscreenTrack&&['subtitles','captions'].includes(t.kind)).map((t,i)=>({
   Type:'Subtitle',Language:t.language,Title:t.label,Index:-2-i,Codec:'TV',native:t
  }))
 }
@@ -228,6 +228,7 @@ function clearSub(p){
  if(p.captionRequest)p.captionRequest.abort();
  p.captionRequest=null;
  clearTimeout(p.cueTimer);p.cueIndex=null;
+ syncVideoCaptions(p);
  if(p.overlay){p.overlay.hidden=true;p.overlay.textContent=''}
  for(const t of Array.from(p.video.textTracks))if(t.kind==='subtitles'||t.kind==='captions')t.mode='disabled'
 }
@@ -276,7 +277,7 @@ async function setCaption(p,s){
  }
  clearSub(p);
  p.desiredSub=best.track;p.sub=best.track.Index;p.cueIndex=best.cues;
- p.overlay=$('#captions');renderCaptions(p);report(p,'/Progress');
+ p.overlay=$('#captions');syncVideoCaptions(p);renderCaptions(p);report(p,'/Progress');
  if(p.menu==='subs'&&!$('#subtitleEditor'))menu(p,'subs');
  if(p.autoSubtitles&&best.sparse&&!forcedCaption(best.track))toast('This subtitle track has very few lines. Check Subtitles for other tracks.')
 }
@@ -422,7 +423,13 @@ function playerKey(p,k){
 }
 function wirePlayer(p){
  const v=p.video,seek=$('#seek'),root=$('#cinema');
- if(!onTV)for(const event of ['webkitbeginfullscreen','webkitendfullscreen'])v.addEventListener(event,syncFullscreen);
+ if(!onTV)for(const event of ['webkitbeginfullscreen','webkitendfullscreen','webkitpresentationmodechanged']){
+  v.addEventListener(event,()=>{
+   if(player!==p)return;
+   videoFullscreen(p,event==='webkitbeginfullscreen'||event==='webkitpresentationmodechanged'&&v.webkitPresentationMode==='fullscreen');
+   syncFullscreen()
+  })
+ }
  p.delays=new Map();p.cueCounts=new WeakMap();
  applyCaptionStyle(root,captionStyle());
  v.onratechange=()=>renderCaptions(p);

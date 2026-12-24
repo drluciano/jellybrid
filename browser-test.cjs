@@ -162,6 +162,8 @@ async function run(){
   console.log('PASS invalid subtitle recovery, forced track exclusion, formatted text and caption timing after seek');
   console.log('PASS HLS playback, seek and marker-based intro skipping');
   await click(p,'#expand');await p.waitForSelector('#expand[aria-label="Exit fullscreen"]');
+  assert.equal(await p.isVisible('#captions'),true);
+  assert.equal(await p.evaluate(()=>Array.from(player.video.textTracks).some(t=>t.mode==='showing')),false);
   await click(p,'#expand');await p.waitForSelector('#expand[aria-label="Enter fullscreen"]');
   await click(p,'#linkPlayer');await click(p,'[data-mode=remote]');await click(p,'[data-do=create]');try{await p.waitForSelector('#qr svg')}catch(e){console.log('pair state',await p.evaluate(()=>[typeof qrcode,document.querySelector('#connection')?.textContent?.slice(0,130),document.querySelector('#status').textContent]));throw e}
   const remote=await p.inputValue('.inviteLink');await shot(p,'pair-check');
