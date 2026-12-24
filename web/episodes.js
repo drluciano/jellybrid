@@ -169,11 +169,17 @@ async function advanceEpisode(p,auto){
   play(progressOf(next).ticks>0)
  }
 }
+function resumeCountdown(p){
+ if(!p||player!==p||!p.pendingNext||p.menu||$('#connection,#subtitleEditor')||p.failed)return;
+ p.pendingNext=false;
+ episodeEnded(p)
+}
 async function episodeEnded(p){
  if(isGuest())return;
  if(p.item.Type!=='Episode')return stopPlayer();
  await p.nextReady;
- if(player!==p||isGuest())return;
+ if(player!==p||isGuest()||p.failed||p.counting)return;
+ if(p.menu||$('#connection,#subtitleEditor')){p.pendingNext=true;return}
  if(!p.next||!autoplayEnabled()){stopPlayer();return}
  const box=$('#episodePrompt'),choice=!p.next.disk&&useDisk();
  p.counting=true;
@@ -188,6 +194,7 @@ async function episodeEnded(p){
  };
  p.countdown=setInterval(()=>{
   if(player!==p)return clearInterval(p.countdown);
+  if($('#connection,#subtitleEditor')||p.menu){seconds=8;tick();return}
   if(--seconds>0)tick();else advanceEpisode(p,true)
  },1000)
 }

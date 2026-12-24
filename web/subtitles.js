@@ -112,19 +112,19 @@ function editorPanel(p,kind,heading,html,trigger){
  panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',heading);
  panel.innerHTML=html;
  if(p)$('#cinema').classList.add(kind);
- app.appendChild(panel);
+ presentLayer(panel);
  panel.onclick=e=>{
   e.stopPropagation();
   const button=e.target.closest('button');
   if(!button)return;
   focus(button);
   if(button.hasAttribute('data-done')){
-   clearPointer();panel.remove();
+   clearPointer();dismissLayer(panel);
    if(p){$('#cinema').classList.remove(kind);controls()}
    focusTrack($(trigger));return
   }
   const step=e.target.closest('[data-step]');
-  panel.adjust(button,step?Number(step.dataset.step):1)
+  panel.adjust(button,step?Number(step.dataset.step):Number(button.dataset.shift)||1)
  };
  focus(panel.querySelector('button'));
  return panel
@@ -136,11 +136,11 @@ function openSubtitleSettings(p){
   '<button data-pref="'+key+'"><span>'+styleLabels[key]+'</span><b data-step="-1" aria-hidden="true">‹</b><strong aria-live="polite"></strong><b data-step="1" aria-hidden="true">›</b></button>'
  ).join('');
  const hint=p&&p.burn?'These subtitles are part of the video. Settings apply to text tracks.':
-  p&&p.sub<=-2?'The TV controls this track. Settings apply to text tracks.':'Saved for your profile on this TV.';
+  p&&p.sub<=-2?'The TV controls this track. Settings apply to text tracks.':onTV?'Saved for your profile on this TV.':'Saved for your profile in this browser.';
  const panel=editorPanel(p,'appearance','Subtitle settings',
   '<div id="sampleStage"><div id="sampleText">Look at those stars.</div></div>'+
   '<div class="stylePanel"><div class="eyebrow">Captions</div><h2>Subtitle settings</h2>'+
-  '<p>Use ← and → to change a setting.</p>'+rows+
+  '<p>'+(onTV?'Use ← and → to change a setting.':'Use the arrows to adjust each setting.')+'</p>'+rows+
   '<div class="editorActions"><button data-reset>Restore defaults</button><button data-done>Done</button></div>'+
   '<p class="styleHint">'+hint+'</p></div>',trigger);
  const refresh=()=>{
@@ -164,7 +164,7 @@ function openSubtitleDelay(p){
  if(!p.cueIndex)return;
  const panel=editorPanel(p,'timing','Subtitle delay',
   '<div class="delayPanel"><div class="delayTitle"><h2>Subtitle delay</h2><strong aria-live="polite"></strong></div>'+
-  '<button data-shift><span data-step="-1">‹ &nbsp; Earlier</span><b>0.1 s</b><span data-step="1">Later &nbsp; ›</span></button>'+
+  '<div class="offsetControls"><button data-shift="-1" aria-label="Earlier by 0.1 seconds"><span data-step="-1">‹ Earlier</span></button><b>0.1 s</b><button data-shift="1" aria-label="Later by 0.1 seconds"><span data-step="1">Later ›</span></button></div>'+
   '<div class="editorActions"><button data-reset>Reset to zero</button><button data-done>Done</button></div></div>','#editTiming');
  const refresh=()=>{
   const delay=delayOf(p);
@@ -191,9 +191,13 @@ function subtitleKey(k,repeat=false){
  if(k===13&&!repeat){el.click();return}
  if(k===37||k===39){
   if(el.closest('.editorActions'))focus(k===37?el.previousElementSibling:el.nextElementSibling);
-  else panel.adjust(el,k===37?-1:1)
+  else if(el.hasAttribute('data-shift')){
+   const dir=k===37?-1:1,control=panel.querySelector('[data-shift="'+dir+'"]');
+   focus(control);panel.adjust(control,dir)
+  }else panel.adjust(el,k===37?-1:1)
  }
  if(k===38||k===40){
+  if(el.hasAttribute('data-shift')){if(k===40)focus(panel.querySelector('[data-reset]'));return}
   const i=buttons.indexOf(el);
   focus(k===38?buttons[el.closest('.editorActions')?buttons.length-3:i-1]:buttons[i+1])
  }

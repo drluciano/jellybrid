@@ -71,17 +71,21 @@ On a computer or phone, open your Jellybrid address in a browser and sign in. Th
 
 Use **Enter fullscreen** in the browser navigation or player, then **Exit fullscreen** to return. On phones that only support fullscreen video, the control appears in the player and opens the native video view. The TV app omits these controls.
 
+Home, Search, Library, Favorites and Connect stay in the same places throughout browsing. On LG and wide desktops, move Left to the side menu and Right to return to the content. Phones keep the five controls at the bottom. Back sits inside the page. The app honors the device’s reduced motion setting.
+
 On LG, each shelf has a View all button. Press Left at the first poster, then OK, or press the remote's yellow key (G on a keyboard) from a shelf. The grid shows seven posters per row. Press Up from its first row to select another library. Back returns to the shelf. Returning from a title preserves the selected poster.
 
 Use **Favorites** in the navigation menu for saved movies and shows. Press Up from Play, Resume or the season selector to reach the heart next to the title. OK toggles it on or off for the signed-in profile. The Favorites grid can show all saved titles, movies, or shows.
 
 **Local file** opens in Jellyfin. A single file has no stream picker. When Jellyfin reports multiple versions, use the file selector. A playback error leaves the local item selected. Episodes marked **Streaming only** stay in the season list. Choose a Remux stream before playback. Availability depends on what each server lists and whether their episode numbering agrees.
 
-Use the directional pad to browse. Press Up from the first populated shelf for the highlighted title's actions, then Up again for navigation. Pressing Left from View all also reaches the side menu. The upper-left Back button and the remote Back key return to the previous screen. On a series, Left and Right change seasons and Down enters the episode list.
+Use the directional pad to browse. Press Up from the first populated shelf for the highlighted title's actions, then Up again for navigation. Pressing Left from View all also reaches the side menu. The page Back button, remote Back key and browser Back button return to the previous screen. On a series, Left and Right change seasons and Down enters the episode list.
 
 Turn the Magic Remote wheel anywhere on Home to move between shelves. In a grid it moves by row. In a list or menu it moves between entries without activating them. Use the arrows or pointer to move across a shelf.
 
 Title details start on Play or Resume. Press OK to watch, Down for Start over when available, or Right for stream settings. Move vertically between Stream, Audio and Subtitles. OK opens a list, Back cancels, and Left from a settings row returns to playback actions. In the stream list, Left and Right filter quality. Pause on a result for a track check. In Account, signing out requires confirmation.
+
+If playback fails, **Retry this version** requests a new playback session for the same release at the last confirmed position. You can also press Play on the remote. If the server only offers a different release, use **Choose another version** to review it, or **Back to details** to change settings. Jellybrid keeps recent version and track selections in memory during the current session. A new device or a page reload can only use the history supplied by the server.
 
 **Remove from Continue Watching** appears under **Start over** for a saved movie or episode. Confirming clears that item's resume position across clients for the current profile on the corresponding server. It leaves the file, favorite and watched status alone. This action is also available if the release is no longer playable.
 

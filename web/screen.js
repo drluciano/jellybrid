@@ -124,7 +124,7 @@ function webRows(background){
 let homeOffset=0;
 function scrollRail(i,dir){
  const rail=$('#row'+i+' .rail');
- rail.scrollBy({left:rail.clientWidth*.82*(dir==='left'?-1:1),behavior:'smooth'})
+ rail.scrollBy({left:rail.clientWidth*.82*(dir==='left'?-1:1),behavior:reducedMotion.matches?'auto':'smooth'})
 }
 function columns(){
  if(onTV)return 7;
@@ -215,7 +215,45 @@ async function attachVideo(p,url,hls,autoplay=true){
  if(autoplay)v.play().catch(()=>{if(player===p&&v.paused)controls()})
 }
 function playError(p){
- if(player!==p)return;
- $('#spinner').hidden=true;controls();
- toast('Playback failed. '+(onTV?'Press Back to select another source.':'The server could not supply a compatible video. Try another version.'))
+ if(player!==p||p.failed)return;
+ p.failed=true;
+ clearInterval(p.interval);clearInterval(p.countdown);clearTimeout(p.hide);
+ p.counting=false;p.pendingNext=false;p.preview=null;
+ if($('#subtitleEditor'))$('#subtitleEditor').remove();
+ if(p.menu)closeMenu(p);
+ if($('#connection'))closeConnect();
+ $('#episodePrompt').hidden=true;$('#spinner').hidden=true;
+ $('#hud').setAttribute('inert','');$('#hud').classList.add('asleep');
+ p.video.pause();
+ const code=p.video.error&&p.video.error.code;
+ const message=code===2?'The media connection was interrupted.':code===3?'The device could not decode the video.':
+  code===4?'The device could not open this source.':'The stream was interrupted.';
+ const panel=document.createElement('section');
+ panel.id='playFailure';panel.setAttribute('role','alertdialog');panel.setAttribute('aria-modal','true');
+ panel.setAttribute('aria-labelledby','failureTitle');panel.setAttribute('aria-describedby','failureMessage');
+ panel.innerHTML='<div><div class="eyebrow">'+escapeHTML(caption(p.item))+' · '+clock(p.last)+'</div>'+
+  '<h2 id="failureTitle">Playback failed</h2><p id="failureMessage" role="status">'+message+'</p>'+
+  '<button data-retry>Retry this version</button><button data-other>Choose another version</button><button data-return>Back to details</button></div>';
+ app.appendChild(panel);
+ panel.onclick=async event=>{
+  event.stopPropagation();
+  const button=event.target.closest('button');
+  if(!button||player!==p)return;
+  if(button.hasAttribute('data-retry')){retryPlayback(p);return}
+  const other=button.hasAttribute('data-other');
+  const closed=stopPlayer();
+  const stamp=epoch;
+  await closed;
+  if(other&&stamp===epoch&&info&&$('#source')){
+   if($('button#source'))browseSources();
+   else if($('#sourceMode'))focus($('#sourceMode [aria-pressed=false]'));
+   else toast('Only one local file is available.')
+  }
+ };
+ focus(panel.querySelector('button'))
+}
+function retryPlayback(p){
+ if(player!==p||!p.failed||loading)return;
+ $('#failureMessage').innerHTML=activity('Reopening this version');
+ play(true,p)
 }

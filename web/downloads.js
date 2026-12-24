@@ -57,26 +57,28 @@ function jobView(j,position){
  const note=j.message||({checking:'Checking release…',queued:position===1?'Up next':'Queued · '+position,indexing:'Updating Jellyfin…'})[j.status]||stats;
  const cancel=['queued','checking','downloading'].includes(j.status);
  const scan=j.status==='saved'&&!j.scanned;
- return '<article class="downloadJob '+j.status+'"><strong>'+escapeHTML(j.title||'Checking release')+'</strong>'+
+ const title=escapeHTML(j.title||'Checking release'),label=title+(j.quality?' · '+escapeHTML(j.quality):'');
+ const action=(op,text)=>'<button data-job="'+j.id+'" data-op="'+op+'" aria-label="'+text+' · '+label+'">'+text+'</button>';
+ return '<article tabindex="-1" data-row="'+j.id+'" class="downloadJob '+j.status+'" aria-label="'+label+' · '+escapeHTML(note)+'"><strong>'+title+'</strong>'+
   (j.quality?'<span>'+escapeHTML(j.quality)+'</span>':'')+
-  (stats?'<progress max="100" value="'+progress+'"></progress>':'')+
+  (stats?'<progress aria-label="Download progress · '+label+'" max="100" value="'+progress+'"></progress>':'')+
   '<p>'+escapeHTML(note)+'</p>'+
-  (position>1?'<button data-job="'+j.id+'" data-op="next">Download next</button>':'')+
-  (cancel||scan?'<button data-job="'+j.id+'" data-op="'+(cancel?'cancel':'scan')+'">'+(cancel?'Cancel download':'Request scan')+'</button>':'')+'</article>'
+  (position>1?action('next','Download next'):'')+
+  (cancel?action('cancel','Cancel download'):scan?action('scan','Request scan'):'')+'</article>'
 }
 function openDownloads(confirm){
  if(!downloadsEnabled()||loading||$('#trackDialog'))return;
  const trigger=$(confirm?'[data-action=download]':'[data-action=downloads]');
  const overlay=document.createElement('div');
  overlay.id='trackDialog';overlay.className='downloads';
- overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="downloadsTitle"><div class="streamHeading"><h2 id="downloadsTitle">Downloads</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div id="downloadBody"></div></section>';
- app.appendChild(overlay);clearPointer();
+ overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="downloadsTitle"><div class="streamHeading"><h2 id="downloadsTitle">Downloads</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div role="status" id="downloadStatus"></div><div id="downloadBody"></div></section>';
+ presentLayer(overlay);clearPointer();
  const body=$('#downloadBody');
  let timer,stamp=0;
  function close(){
-  clearTimeout(timer);clearPointer();overlay.remove();focus(trigger)
+  clearTimeout(timer);clearPointer();dismissLayer(overlay);focus(trigger)
  }
- function render(jobs){
+ function render(jobs,moved,restoreId){
   const active=document.activeElement,previous=active.dataset,scroll=body.scrollTop;
   const history=jobs.some(j=>['saved','failed','cancelled'].includes(j.status));
   let queued=0;
@@ -85,39 +87,46 @@ function openDownloads(confirm){
    (jobs.length?jobs.map(j=>jobView(j,j.status==='queued'?++queued:0)).join(''):'<p>No downloads yet. Select a streaming release to save it.</p>')+
    (jobs.some(j=>j.status==='saved')?'<button data-refresh>Refresh libraries</button>':'');
   body.scrollTop=scroll;
+  const target=moved||restoreId||previous.row;
+  const row=target&&body.querySelector('[data-row="'+target+'"]');
   const restore=previous.job?'[data-job="'+previous.job+'"][data-op="'+previous.op+'"]':
    active.hasAttribute('data-clear')?'[data-clear]':active.hasAttribute('data-refresh')?'[data-refresh]':null;
-  if(restore&&body.querySelector(restore))focus(body.querySelector(restore));
+  if(row){
+   if(moved)$('#downloadStatus').textContent=row.querySelector('strong').textContent+' · '+row.querySelector('p').textContent;
+   const control=restoreId&&row.querySelector('[data-op=cancel]');
+   if(control||moved)focusTrack(control||row);else focus(row)
+  }else if(restore&&body.querySelector(restore))focus(body.querySelector(restore));
   else if(!overlay.contains(document.activeElement))focus(overlay.querySelector('[data-close]'));
   if(jobs.some(j=>['queued','checking','downloading','indexing'].includes(j.status)))timer=setTimeout(()=>update(),2000)
  }
- async function update(data={action:'list'}){
+ async function update(data={action:'list'},restoreId=null){
   clearTimeout(timer);
   const n=++stamp;
   if(!overlay.isConnected)return;
-  if(data.action!=='list'||!body.children.length){
+  const moving=data.action==='next';
+  if(moving)body.setAttribute('aria-busy','true');
+  else if(data.action!=='list'||!body.children.length){
    body.innerHTML=activity(data.action==='add'?'Adding to queue':'Checking downloads');focus(overlay.querySelector('[data-close]'))
   }
   try{
    const jobs=await downloadRequest(data);
-   if(overlay.isConnected&&stamp===n)render(jobs)
+   if(overlay.isConnected&&stamp===n)render(jobs,moving&&data.id,restoreId)
   }catch(err){
    if(!overlay.isConnected||stamp!==n)return;
    body.innerHTML='<p>'+escapeHTML(err.message)+'</p><button data-list>View downloads</button>';
    focus(body.querySelector('button'))
-  }
+  }finally{if(moving)body.removeAttribute('aria-busy')}
  }
  let request;
  overlay.onclick=e=>{
   e.stopPropagation();
   const b=e.target.closest('button');
   if(e.target===overlay||b&&b.hasAttribute('data-close')){close();return}
-  if(!b)return;
+  if(!b||body.hasAttribute('aria-busy'))return;
   if(b.hasAttribute('data-refresh')){close();home(true);return}
-  if(b.hasAttribute('data-list')){update();return}
+  if(b.hasAttribute('data-list')){update(undefined,request&&request.action==='cancel'?request.id:null);return}
   if(b.hasAttribute('data-confirm')){update(request);return}
   if(b.dataset.op==='scan'||b.dataset.op==='next'){
-   body.scrollTop=0;
    update({action:b.dataset.op,id:b.dataset.job});return
   }
   if(b.hasAttribute('data-clear')){
@@ -129,7 +138,8 @@ function openDownloads(confirm){
   if(b.dataset.op==='cancel'){
    clearTimeout(timer);stamp++;
    request={action:'cancel',id:b.dataset.job};
-   body.innerHTML='<h3>Cancel this download?</h3><p>The unfinished file will be removed.</p><button data-list>Keep downloading</button><button class="danger" data-confirm>Cancel download</button>';
+   const row=b.closest('article'),label=Array.from(row.querySelectorAll('strong,span'),n=>n.textContent).join(' · ');
+   body.innerHTML='<h3>Cancel this download?</h3><p>'+escapeHTML(label)+'</p><p>The unfinished file will be removed.</p><button data-list>Keep downloading</button><button class="danger" data-confirm>Cancel download</button>';
    focus(body.querySelector('button'))
   }
  };
@@ -150,7 +160,8 @@ function downloadsKey(k,el){
  if([461,27,8,37].includes(k)){panel.querySelector('[data-close]').click();return}
  if(k===13&&buttons.includes(el)){el.click();return}
  if(k===38||k===40||k===9){
-  const next=buttons[buttons.indexOf(el)+(k===38?-1:1)];
+  const items=el.matches('article')?Array.from(panel.querySelectorAll('button,article:focus')):buttons;
+  const next=items[items.indexOf(el)+(k===38?-1:1)];
   if(next)focusTrack(next);
   else $('#downloadBody').scrollTop+=k===38?-140:140
  }

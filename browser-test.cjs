@@ -99,14 +99,14 @@ async function run(){
  const browser=process.env.TEST_EDGE?await chromium.launch({channel:'msedge'}):await firefox.launch();
  try{
   const p=await page(browser,1440,900);
-  const phone=await page(browser,390,844);
-  await shot(p,'web-check');await shot(phone,'mobile-check');
-  await phone.waitForSelector('.fullPage');
+  await shot(p,'web-check');
   await click(p,'.fullPage');
   await p.waitForSelector('.fullPage[aria-label="Exit fullscreen"]');
   await click(p,'.fullPage');
   await p.waitForSelector('.fullPage[aria-label="Enter fullscreen"]');
   console.log('PASS browser fullscreen entry and exit');
+  const phone=await page(browser,390,844);
+  await shot(phone,'mobile-check');await phone.waitForSelector('.fullPage');
   assert.equal(await phone.locator('#app').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   const start=await p.locator('#app').evaluate(el=>el.scrollTop);
   await p.evaluate(()=>window.addEventListener('wheel',e=>{window.wheelState=[e.target.className,e.deltaY,e.defaultPrevented,document.querySelector('#app').scrollHeight,document.querySelector('#app').clientHeight]}));
@@ -120,6 +120,13 @@ async function run(){
   assert(after>moved&&after<start+150);
   console.log('PASS high frequency wheel events, total travel',after-start);
   await p.mouse.wheel(0,-120);await p.waitForTimeout(400);
+  const navigation=await phone.locator('header nav').elementHandle();
+  const slots=el=>Array.from(el.children,b=>[b.getBoundingClientRect().x,b.getBoundingClientRect().y]);
+  const positions=await navigation.evaluate(slots);assert.equal(positions.length,5);
+  await click(phone,'header [data-action=account]');
+  await click(phone,'header [data-action=search]');await phone.waitForSelector('#find');
+  await phone.goBack();await phone.waitForSelector('#account');
+  assert.equal(await phone.locator('header [aria-current=page]').getAttribute('data-action'),'account');
   await click(phone,'header [data-action=search]');await phone.fill('#find input','winter');
   await click(phone,'#find button');await phone.waitForSelector('#results .cover:not(.pending) img');
   await shot(phone,'search-phone');
@@ -131,10 +138,16 @@ async function run(){
   assert.equal(await phone.evaluate(()=>columns()),3);await click(phone,'header [data-action=home]');
   await click(phone,'#row0 .poster');await phone.waitForSelector('.primaryPlay');await shot(phone,'mobile-detail');
   assert(await phone.locator('.settings').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+  assert(await navigation.evaluate(el=>el.isConnected));
+  assert.deepEqual(await navigation.evaluate(slots),positions);
+  assert.equal(await phone.locator('header [aria-current=page]').getAttribute('data-action'),'home');
+  console.log('PASS persistent phone navigation and browser Back to Account');
   await click(phone,'[data-action=watched]');await phone.waitForFunction(()=>document.querySelector('[data-action=watched]')?.textContent==='Mark unwatched');
   assert.equal(played[0],'POST');await click(phone,'header [data-action=home]');
   console.log('PASS mobile, grid, title, watched, Next Up');
-  await click(p,'.heroInfo');await p.waitForSelector('.primaryPlay');await shot(p,'desktop-detail');
+  await p.waitForSelector('#art .backdrop');const image=await p.locator('#art .backdrop').last().elementHandle();
+  await click(p,'.heroInfo');await p.waitForSelector('.primaryPlay');
+  assert(await image.evaluate(el=>el.isConnected));await shot(p,'desktop-detail');
   await click(p,'.pageBack');await p.waitForSelector('.heroAction');
   await click(p,'.heroAction');
   try{await playing(p)}catch(err){
@@ -181,11 +194,19 @@ async function run(){
   await click(phone,'#toggle');await phone.getByText('The host controls playback.').waitFor();
   await click(p,'[data-do=close]');
   console.log('PASS Watch Together, join link, drift, guest seek, pause, host permissions and reactions');
+  await p.evaluate(()=>{document.activeElement.blur();document.querySelector('#hud').classList.add('asleep')});
+  await p.keyboard.press('Tab');await p.waitForSelector('#hud:not(.asleep) button:focus');
+  await p.focus('#subs');await p.keyboard.press('Enter');await p.waitForSelector('#picker button');
   await p.locator('video').evaluate(v=>{v.currentTime=v.duration-.4;return v.play()});
+  await p.waitForFunction(()=>document.querySelector('video').ended);
+  await p.waitForTimeout(1100);assert.equal(await p.locator('#playNext:visible').count(),0);
+  await p.keyboard.press('Escape');await p.waitForSelector('#cancelNext');
+  assert.match(await p.textContent('#playNext'),/8s/);
+  console.log('PASS keyboard reveals controls and autoplay waits for subtitle menu dismissal');
   await p.waitForSelector('#playNext');await p.waitForSelector('#now h2:has-text("Into the night")',{timeout:16000});
   await playing(p);await phone.waitForSelector('#now h2:has-text("Into the night")');await playing(phone);
   console.log('PASS end countdown and synchronized autoplay');
-  await p.keyboard.press('Escape');await p.waitForSelector('#detail');
+  await p.goBack();await p.waitForSelector('#detail');
   await p.click('[data-action=allEpisodes]');await p.waitForSelector('.episode:focus');
   assert.equal(await p.locator('.episode:focus').getAttribute('data-action'),'item:1');
   assert.deepEqual(errors,[])

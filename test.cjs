@@ -16,7 +16,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await require('./icons.cjs')(p);
  const movie={Id:'movie',Type:'Movie',Name:'Winter Tide',ProductionYear:2026,Overview:'On the far edge of the coast, a lighthouse keeper discovers a message from the future.',Genres:['Drama','Adventure'],CommunityRating:8.1};
  const show={...movie,Id:'show',Type:'Series',Name:'The Long Road'};
- let progress=false,stopped=0,checks=[],holdCheck,holdPlay,removals=[],noSources=false;
+ let progress=false,stopped=0,checks=[],holdCheck,holdPlay,differentRelease=false,removals=[],noSources=false;
  const favorites=new Set();
  let failSave=false;
  let checkLibrary=false,fileUnavailable=false,download,moreJobs=[];
@@ -124,7 +124,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    if(r.request().postDataJSON().IsPlayback){
     if(holdPlay)await holdPlay;
     const replacement=json.MediaSources[0];
-    replacement.Id='replacement';
+    replacement.Id=differentRelease?'unexpected':'replacement';
     replacement.MediaStreams.forEach(t=>t.Index+=5);
     // A sparse, unmarked English default followed by a complete sidecar.
     const full=replacement.MediaStreams.find(t=>t.Type==='Subtitle');
@@ -235,7 +235,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await hover('#tabs [data-action="grid:1"]');
  await hover('#tiles [data-n="4"]');
  await wheel(120,'#tiles [data-n="7"]');await wheel(-120,'#tiles [data-n="0"]');
- await key('ArrowLeft');await focused('#tiles [data-n="0"]');
+ await key('ArrowLeft');await focused('header [data-action=library][aria-current=page]');
+ await key('ArrowRight');await focused('#tiles [data-n="0"]');
  for(let i=0;i<7;i++)await key('ArrowRight');
  await focused('#tiles [data-n="6"]');
  for(let i=0;i<6;i++)await key('ArrowLeft');
@@ -254,6 +255,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await key('ArrowDown');await focused('.primaryPlay');await key('ArrowRight');await focused('#source');
  await key('ArrowDown');await focused('#audio');await key('Enter');await focused('[data-index="2"]');
  await audit('11-tracks');
+ await key('Tab');assert(!await p.locator('[data-index="2"]:focus').count());
+ await p.keyboard.press('Shift+Tab');await focused('[data-index="2"]');
  await wheel(-120,'.trackList [data-index="1"]');await wheel(120,'.trackList [data-index="2"]');
  await hover('#trackDialog [data-close]');
  await hover('.trackList [data-index="0"]');
@@ -291,6 +294,9 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  }),[[false,true,false],[true,false]]);
  await p.screenshot({path:'dist/match-test.png'});
  await audit('05-streams');
+ const streamFocus=await p.evaluate(()=>document.activeElement.dataset.stream);
+ await key('Tab');assert.notEqual(await p.evaluate(()=>document.activeElement.dataset.stream),streamFocus);
+ await p.keyboard.press('Shift+Tab');assert.equal(await p.evaluate(()=>document.activeElement.dataset.stream),streamFocus);
  await wheel(120,'[data-stream="1"]');await wheel(-120,'[data-stream="0"]');
  await key('ArrowDown');
  assert.equal(await p.locator('#streamChecks .unknown').count(),2);
@@ -314,9 +320,12 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  console.log('PASS: delayed metadata check, cached result, fallback isolation');
  assert.equal(await p.locator('#streamList button').count(),5);
  await p.screenshot({path:'dist/streams-test.png'});
+ await p.focus('#streams [data-close]');await key('Shift+Tab');
+ await focused('#streamList button:last-child');await key('Tab');await focused('#streams [data-close]');
+ assert(await p.locator('header').evaluate(el=>el.hasAttribute('inert')));
  await key('ArrowRight');await key('ArrowRight');
  assert.equal(await p.locator('#streamList button:focus').getAttribute('data-stream'),'19');
- await key('Escape');assert.equal(await value('#audio'),'2');
+ await key('Escape');await focused('#source');assert.equal(await value('#audio'),'2');
  await key('Enter');await key('PageDown');await key('ArrowDown');await key('Enter');
  assert((await p.textContent('#source')).includes('Stream 7 of 27'));assert.equal(await p.locator('#audio').count(),0);
  await key('Enter');await key('PageUp');await key('ArrowUp');await key('Enter');
@@ -341,9 +350,9 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   {color:'Yellow',size:'115%',position:'Raised',background:'50%',edge:'Outline',weight:'Bold'});
  await p.evaluate(()=>profileStyles.clear());
  assert.equal(await p.evaluate(()=>{auth.user='b';const color=captionStyle().color;auth.user='a';return color}),'White');
- await key('ArrowDown');await focused('[data-action=setup]');await key('ArrowDown');await focused('[data-action=askLogout]');await key('Enter');await focused('[data-action=cancelLogout]');
+ await key('ArrowDown');await focused('[data-action=refresh]');await key('ArrowDown');await focused('[data-action=setup]');await key('ArrowDown');await focused('[data-action=askLogout]');await key('Enter');await focused('[data-action=cancelLogout]');
  await audit('12-confirm');
- await key('Escape');await focused('[data-action=askLogout]');await key('ArrowUp');await key('ArrowUp');await key('ArrowUp');await focused('[data-action=refresh]');await key('Enter');await p.waitForSelector('.poster:focus');
+ await key('Escape');await focused('[data-action=askLogout]');await key('ArrowUp');await key('ArrowUp');await focused('[data-action=refresh]');await key('Enter');await p.waitForSelector('.poster:focus');
  for(let i=0;i<16;i++)await key('ArrowRight');
  assert.equal(await p.locator('.poster:focus').getAttribute('data-n'),'16');
  await key('ArrowDown');await key('Enter');await p.waitForSelector('#season');await p.waitForSelector('.choice');
@@ -419,7 +428,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   assert.equal(await p.getAttribute('#cinema','data-position'),'Bottom');
   assert.equal(await p.locator('#captions').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
   await key('ArrowDown');await key('Enter');await focused('[data-shift]');
-  assert.equal(await p.locator('[data-shift]').count(),1);
+  assert.equal(await p.locator('[data-shift]').count(),2);
   const jumpTo=async t=>p.locator('video').evaluate((v,t)=>new Promise(resolve=>{
    v.addEventListener('seeked',()=>resolve(),{once:true});v.currentTime=t
   }),t);
@@ -459,6 +468,19 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   assert.equal(await p.locator('#captions:visible').textContent(),'Subtitle test');
   await key('Space');await p.waitForSelector('#toggle[aria-label=Pause]');
   console.log('PASS: real video, play state, preview, cancel, seek, drag, captions, audio fallback and position');
+  const failedAt=await p.evaluate(()=>{
+   const v=player.video;v.dataset.broken='true';v.dispatchEvent(new Event('error'));return player.last
+  });
+  assert(failedAt>70);await focused('[data-retry]');await audit('24-playback-failed');
+  differentRelease=true;await key('Enter');
+  await p.waitForSelector('#failureMessage:has-text("no longer available")');
+  assert(await p.evaluate(()=>player.failed&&player.video.dataset.broken));
+  differentRelease=false;await key('Space');
+  await p.waitForFunction(t=>player?.started&&!player.failed&&!player.video.dataset.broken&&player.video.currentTime>=t-.3,failedAt);
+  await p.waitForSelector('#captions:visible');
+  assert.deepEqual(await p.evaluate(()=>[player.source.Id,player.audio,player.sub]),['replacement',7,8]);
+  assert(await p.evaluate(t=>player.video.currentTime<t+5,failedAt));
+  console.log('PASS: failed playback refuses a replacement and reopens the chosen version, position and tracks');
  }
  await key('Escape');await p.waitForSelector('#audio');await key('Escape');await p.waitForSelector('.choice:focus');await key('Escape');await p.waitForSelector('.poster:focus');
  if(fs.existsSync('dist/clip.mp4')){
@@ -593,12 +615,16 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await key('Escape');await focused('.saveRelease');
  await p.click('header [data-action=account]');await p.click('[data-action=downloads]');
  await p.waitForSelector('.downloadJob progress');await key('ArrowDown');await focused('[data-op=cancel]');await key('Enter');
+ await focused('[data-list]');assert.match(await p.textContent('#downloadBody'),/Winter Tide .*2160p/);
+ await key('Enter');await p.waitForSelector('[data-op=cancel]:focus');await key('Enter');
  await focused('[data-list]');await key('ArrowDown');await key('Enter');await p.waitForSelector('.downloadJob.cancelled');
  moreJobs=[{id:'waiting',title:'Oldest',status:'queued'},{id:'last',title:'Most recent',status:'queued'},{id:'err',status:'failed'}];
  await p.click('[data-clear]');await focused('[data-list]');await key('ArrowDown');await key('Enter');
  await p.waitForSelector('[data-op=next]');assert.equal(await p.locator('.downloadJob').count(),2);
  await p.click('[data-op=next]');await p.waitForSelector('[data-job="waiting"][data-op="next"]');
  assert.equal(await p.locator('.downloadJob strong').first().textContent(),'Most recent');
+ await focused('.downloadJob[data-row="last"]');
+ assert.match(await p.textContent('#downloadStatus'),/Most recent.*up next/i);
  moreJobs=[];
  await key('Escape');await key('Escape');await p.waitForSelector('button#source');
  await p.click('[data-action="version:local"]');await p.waitForSelector('#source.diskFile');
@@ -623,6 +649,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  console.log('PASS: local and stream switch for movies and episodes, keyboard, cursor and independent source selection');
  await p.click('header [data-action=account]');await p.click('[data-action=setup]');
  assert(network.every(x=>!x.wrong));
+ await p.waitForSelector('header [data-action=account][aria-current=page]');
+ assert.equal(await p.textContent('.setupModes [aria-current] strong'),'Both · Current');await audit('25-change-library');
  network.length=0;await p.click('[data-action="mode:local"]');await p.waitForSelector('#row0 .poster:focus');
  await key('ArrowDown');await key('ArrowRight');await key('Enter');await p.waitForSelector('#season');await p.waitForSelector('.episode');
  assert.equal(await p.textContent('h1'),'Winter Tide Recut');await p.click('#favorite');await p.waitForSelector('#favorite[aria-pressed=true]');

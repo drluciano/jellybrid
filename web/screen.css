@@ -251,5 +251,5 @@ header button[data-action=connect].connectedNow{color:var(--mint)}
  .web #qualities{margin:.45rem 0}
 }
 @media(prefers-reduced-motion:no-preference){
- .web #hero h1,.web .page{animation:appear .22s ease-out}
+ .web #hero h1{animation:appear var(--jb-duration-130) ease-out}
 }

@@ -181,9 +181,9 @@ function episodeChoice(x,n){
  const label=local?'Local file':x.streamingOnly?'Streaming only':'';
  const played=(x.UserData||{}).Played,progress=progressOf(x);
  const thumb=x.ImageTags&&x.ImageTags.Primary?'<span class="still"><img alt="" loading="lazy" src="'+escapeHTML(image(x,'Primary',240))+'"><i class="bar" style="width:'+progress.percent+'%"></i></span>':'';
- const meta=[progress.left||((x.RunTimeTicks?Math.round(x.RunTimeTicks/6e8)+' min':'')),x.Overview].filter(Boolean).join(' · ');
- return '<button data-action="item:'+n+'" class="choice episode">'+thumb+'<span class="episodeTitle">'+escapeHTML(caption(x))+(meta?'<em>'+escapeHTML(meta)+'</em>':'')+'</span>'+
-  (label||played?'<small class="episodeStatus '+(local?'onDisk':'')+'">'+(played?icon('check'):'')+escapeHTML(label||'Watched')+'</small>':'')+'</button>'
+ const meta=[progress.left||runtime(x.RunTimeTicks),x.Overview].filter(Boolean).join(' · ');
+ return '<button data-action="item:'+n+'" class="choice episode">'+thumb+'<span class="episodeTitle">'+escapeHTML(caption(x))+
+  (label||played?'<small class="episodeStatus '+(local?'onDisk':'')+'">'+(played?icon('check'):'')+escapeHTML(label||'Watched')+'</small>':'')+(meta?'<em>'+escapeHTML(meta)+'</em>':'')+'</span></button>'
 }
 function provider(s){
  const meta=s.Remux&&s.Remux.ProviderInfo;
@@ -280,10 +280,10 @@ async function toggleFavorite(item=current,button=$('#favorite')){
 let favoriteRow;
 function gridRow(){return $('#favoritesGrid')?favoriteRow:rows[row]}
 async function favorites(position=0,filter='Movie,Series'){
- const e=reset('grid','');
+
  const r=favoriteRow={favorites:true,filter,pos:0,items:[],total:0};
  const tabs=[['Movie,Series','All favorites'],['Movie','Movies'],['Series','Shows']];
- app.innerHTML=header('Favorites')+'<section class="collection" id="favoritesGrid"><div id="tabs">'+tabs.map(([id,title])=>btn(title,'favorites:'+id,id===filter?'picked':'')).join('')+'</div><div id="gridCount"></div><div id="window"><div id="tiles">'+placeholders+'</div></div></section>';
+ const e=reset('grid','<section class="collection" id="favoritesGrid"><div class="collectionBar">'+pageBack()+'<div id="tabs">'+tabs.map(([id,title])=>btn(title,'favorites:'+id,id===filter?'picked':'')).join('')+'</div></div><div id="gridCount"></div><div id="window"><div id="tiles">'+placeholders+'</div></div></section>','favorites');
  focus($('#tabs .picked'));
  try{
   do{await load(r);if(epoch!==e)return}while(!r.complete&&r.items.length<=position);

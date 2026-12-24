@@ -124,8 +124,13 @@ async function check(p,name,selectors,center=[]){
   }
   const tv=await b.newPage({viewport:{width:1280,height:720},userAgent:'Mozilla/5.0 (Web0S; LG SmartTV)'});
   await tv.route('**/*',fixture);await tv.goto('http://127.0.0.1:8099/');await sign(tv);
+  const rail=await tv.locator('header nav').elementHandle();
+  const railBox=await rail.boundingBox();
+  assert(railBox.x<1&&railBox.height>railBox.width);
   await tv.keyboard.press('g');await tv.waitForSelector('#tiles .poster');
-  await check(tv,'07-grid',['#tabs','#tabs button:last-child','#tiles .poster'],['header nav']);
+  await check(tv,'07-grid',['#tabs','#tabs button:last-child','#tiles .poster']);
+  assert(await rail.evaluate(el=>el===document.querySelector('header nav')&&el.children.length===5));
+  assert.deepEqual(await rail.boundingBox(),railBox);
   await tv.evaluate(()=>openConnect('party'));
   await checkCloseButton(tv,'#connection [data-do=close]');
   console.log(JSON.stringify(issues));if(!process.env.BASELINE)assert.deepEqual(issues,[])

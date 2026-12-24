@@ -22,7 +22,7 @@ function readInvite(){
  const match=location.hash.match(/^#(party|remote)=(\d{8})$/);
  if(match){
   pendingInvite={mode:match[1],code:match[2]};
-  history.replaceState(null,'',location.pathname)
+  history.replaceState(history.state,'',location.pathname)
  }
  if(!pendingInvite)return;
  if(pendingInvite.mode==='party'&&!connected()){toast('Sign in to join the watch party.');return}
@@ -110,7 +110,7 @@ function closeConnect(){
  const panel=$('#connection');if(!panel)return;
  panel.remove();app.removeAttribute('inert');
  if(returnFocus&&returnFocus.isConnected)focus(returnFocus);
- returnFocus=null;if(player)controls()
+ returnFocus=null;if(player){controls();resumeCountdown(player)}
 }
 document.addEventListener('keydown',e=>{
  const panel=$('#connection');if(!panel)return;
@@ -246,7 +246,7 @@ async function joinTitle(link,manual=false){
 }
 function applyState(link){
  const p=player,s=link.state;
- if(!p||!s||!link.following||itemKey(p.item)!==stateKey(s)||p.preview!=null||p.switching||p.video.readyState<1)return;
+ if(!p||p.failed||!s||!link.following||itemKey(p.item)!==stateKey(s)||p.preview!=null||p.switching||p.video.readyState<1)return;
  const v=p.video,paused=s.paused||s.waiting;
  const target=s.time+(paused?0:Math.min(2,(performance.now()-link.received)/1000));
  if(!v.seeking&&Math.abs(v.currentTime-target)>(paused ? .35 : 1.15))v.currentTime=Math.min(durationOf(p),target);
@@ -282,6 +282,10 @@ function receiveCommand(m,mode){
   document.dispatchEvent(new KeyboardEvent('keydown',{keyCode:keys[m.action],which:keys[m.action],bubbles:true,cancelable:true}));return
  }
  if(!p||p.counting)return;
+ if(p.failed){
+  if(mode==='remote'&&(m.action==='play'||m.action==='toggle'))retryPlayback(p);
+  return
+ }
  const v=p.video;
  if(m.action==='toggle')toggle();
  if(m.action==='play')v.play().catch(()=>{});
