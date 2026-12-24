@@ -107,7 +107,12 @@ async function home(reload=false){
  if(e===epoch){renderRows(true);paintLinks()}
 }
 async function load(r){
- if(!r||r.loading||r.complete)return;
+ if(!r||r.complete)return;
+ if(r.discover){
+  if(!r.loading)r.loading=discoverPage(r).finally(()=>{r.loading=null});
+  return r.loading
+ }
+ if(r.loading)return;
  r.loading=true;
  try{
   const kind=r.name&&r.name.endsWith('Shows')?'Series':'Movie';
@@ -162,11 +167,11 @@ function renderGrid(background=false){
  for(const card of Array.from(tiles.children)){const y=Math.floor(+card.dataset.n/cols);if(y<start-1||y>start+3)card.remove()}
  for(let n=Math.max(0,(start-1)*cols);n<Math.min(r.items.length,(start+4)*cols);n++){
   if(tiles.querySelector('[data-n="'+n+'"]'))continue;
-  const card=poster(r.items[n],r.favorites?-1:row,n);if(r.favorites)card.dataset.action='favoriteCard:'+n;
+  const card=gridPoster(r,row,n);
   card.style.left=pitch*(n%cols)+'vw';card.style.top=Math.floor(n/cols)*rowHeight+'vh';tiles.appendChild(card)
  }
  tiles.style.transform='translate3d(0,'+(-rowHeight*start)+'vh,0)';
- if(!background||!document.activeElement.closest('header,#tabs'))focus(tiles.querySelector('[data-n="'+r.pos+'"]'));
+ if(!background||!document.activeElement.closest('header,#tabs,#trackDialog'))focus(tiles.querySelector('[data-n="'+r.pos+'"]'));
  if(r.pos+3*cols>=r.items.length&&!r.loading&&!r.complete)load(r).then(()=>{if(screen==='grid'&&gridRow()===r)renderGrid(true)}).catch(()=>toast('Unable to load the next page.'))
 }
 function renderRows(background=false){
@@ -674,6 +679,7 @@ function focusTrack(button){
  focus(button);button.scrollIntoView({block:'nearest'})
 }
 function trackDialogKey(k,el){
+ if($('#trackDialog.discoverMenu')){discoverMenuKey(k,el);return}
  if($('#trackDialog.downloads')){downloadsKey(k,el);return}
  if([461,27,8,37].includes(k))$('#trackDialog [data-close]').click();
  else if(k===13)el.click();
@@ -795,6 +801,11 @@ function action(a){
  case 'heroSave':toggleFavorite(rows[i].items[j],$('.heroHeart'));break;
  case 'quickPlay':row=Number(i);rows[row].pos=Number(j);remember();openCard(rows[row].items[j],true);break;
  case 'library':enterLibrary();break;
+ case 'discover':if($('#discoverGrid'))focusContent();else{remember();discover()}break;
+ case 'filter':discoverMenu(i);break;
+ case 'discoverCard':{
+  const r=gridRow();r.pos=Number(i);remember();openCard(r.items[r.pos]);break
+ }
  case 'favorites':if(!$('#favoritesGrid'))remember();favorites(0,i);break;
  case 'favoriteCard':favoriteRow.pos=Number(i);remember();detail(favoriteRow.items[Number(i)]);break;
  case 'quick':login();break;case 'manual':login(true);break;
@@ -855,6 +866,14 @@ function stepGrid(step){
  const r=gridRow();
  if(!r||!r.items.length)return;
  const width=columns(),next=Math.floor(r.pos/width)+step;
+ if(r.discover&&step>0&&!r.complete&&r.pos+width>=r.items.length){
+  const pos=r.pos,anchor=document.activeElement;
+  if(!r.advancing)r.advancing=load(r).then(()=>{
+   if(gridRow()!==r||r.pos!==pos||document.activeElement!==anchor||next*width>=r.items.length)return;
+   r.pos=Math.min(r.items.length-1,pos+width);renderGrid()
+  }).catch(()=>toast('Could not load more. Scroll to retry.')).finally(()=>{r.advancing=null});
+  return
+ }
  if(next<0||next*width>=r.items.length)return;
  r.pos=Math.min(r.items.length-1,r.pos+step*width);
  renderGrid()
@@ -1017,7 +1036,7 @@ document.addEventListener('keydown',e=>{
  if(screen==='grid'){
   const r=gridRow();
   if(el.closest('#tabs')){
-   if(k===40){if(el.classList.contains('picked'))renderGrid();else el.click()}
+   if(k===40){if(r.discover){if(r.items.length)renderGrid()}else if(el.classList.contains('picked'))renderGrid();else el.click()}
    else if(k===38)focus($('.pageBack'));
    else focus(k===37?el.previousElementSibling:el.nextElementSibling);
   }else if(k===38&&r.pos<columns())focus($('#tabs .picked'));

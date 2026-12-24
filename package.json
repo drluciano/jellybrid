@@ -9,7 +9,7 @@
     "test:layout": "node layout-test.cjs",
     "test:fullscreen": "node fullscreen-test.cjs",
     "test:browser": "node browser-test.cjs",
-    "test": "node vendor.cjs && node tokens.cjs --check && node --check rooms.cjs && node --check web/navigation.js && node --check web/downloads.js && node --check web/screen.js && node --check web/connect.js && node --check web/episodes.js && node --check web/tv.js && node --check web/library.js && node --check web/setup.js && node --check web/player.js && node --check web/subtitles.js && node test.cjs",
+    "test": "node vendor.cjs && node tokens.cjs --check && node --check rooms.cjs && node --check web/navigation.js && node --check web/discover.js && node --check web/downloads.js && node --check web/screen.js && node --check web/connect.js && node --check web/episodes.js && node --check web/tv.js && node --check web/library.js && node --check web/setup.js && node --check web/player.js && node --check web/subtitles.js && node test.cjs",
     "prepackage": "node icons.cjs && node launcher-build.cjs",
     "package": "ares-package dist/launcher -o dist"
   },

@@ -59,12 +59,17 @@ function webFocus(el,scroll=true){
  focus(el);
  if(scroll)el.scrollIntoView({block:'nearest',inline:'nearest'})
 }
+function gridPoster(r,i,n){
+ const card=poster(r.items[n],r.favorites||r.discover?-1:i,n);
+ if(r.favorites)card.dataset.action='favoriteCard:'+n;
+ if(r.discover)card.dataset.action='discoverCard:'+n;
+ return card
+}
 function addCards(r,i,rail,grid,more=false){
  const cursor=rail.children.length;
  const limit=grid?r.items.length:Math.min(r.items.length,Math.max(18,Math.ceil((r.pos+1)/12)*12+6,cursor+(more?12:0)));
  for(let j=cursor;j<limit;j++){
-  const card=poster(r.items[j],i,j);
-  if(r.favorites)card.dataset.action='favoriteCard:'+j;
+  const card=grid?gridPoster(r,i,j):poster(r.items[j],i,j);
   card.querySelector('img').loading='lazy';
   rail.appendChild(card)
  }

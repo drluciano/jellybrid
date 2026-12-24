@@ -28,6 +28,7 @@ async function fixture(route){
  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
  let json={};
  if(p==='/Shows/NextUp')json={Items:[episodes[0]]};
+ if(p==='/Genres')json={Items:['Action & Adventure','Adventure','Animation','Comedy','Crime','Drama','Fantasy','Horror','Kids','Music','Mystery','News','Reality','Romance','Sci-Fi & Fantasy','Science Fiction','Soap','Talk','Thriller','War','War & Politics','Western'].map(Name=>({Name}))};
  if(p==='/Items'){
   const x=u.searchParams.get('IncludeItemTypes')==='Series'?series:item;
   json={Items:Array.from({length:40},(_,i)=>i?{...x,Id:x.Id+i,Name:x.Name+' '+(i+1)}:x),TotalRecordCount:40}
@@ -122,7 +123,14 @@ async function run(){
   await p.mouse.wheel(0,-120);await p.waitForTimeout(400);
   const navigation=await phone.locator('header nav').elementHandle();
   const slots=el=>Array.from(el.children,b=>[b.getBoundingClientRect().x,b.getBoundingClientRect().y]);
-  const positions=await navigation.evaluate(slots);assert.equal(positions.length,5);
+  const positions=await navigation.evaluate(slots);assert.equal(positions.length,6);
+  await click(phone,'header [data-action=discover]');await phone.waitForSelector('#discoverGrid .poster');
+  assert.equal(await phone.textContent('[data-action="filter:sort"]'),'New');
+  await click(phone,'[data-action="filter:genre"]');await phone.waitForSelector('.discoverMenu [data-index="1"]');
+  await phone.waitForTimeout(250);await shot(phone,'discover-genre');
+  await click(phone,'.discoverMenu [data-index="1"]');await phone.waitForSelector('#tiles .poster');await phone.waitForTimeout(230);await shot(phone,'discover-mobile');
+  await click(phone,'#tiles .poster');await phone.waitForSelector('#detail');await phone.goBack();await phone.waitForSelector('#tiles .poster:focus');
+  assert.equal(await phone.textContent('[data-action="filter:genre"]'),'Action & Adventure');
   await click(phone,'header [data-action=account]');
   await click(phone,'header [data-action=search]');await phone.waitForSelector('#find');
   await phone.goBack();await phone.waitForSelector('#account');

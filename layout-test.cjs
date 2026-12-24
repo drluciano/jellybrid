@@ -13,6 +13,7 @@ async function fixture(r){
  if(path.includes('Images/'))return r.fulfill({headers,path:'web/jellybrid.svg'});
  const views=['Trending Movies','Trending Shows','New Movies','New Shows'];
  let json={};
+ if(path==='/Genres')json={Items:[{Name:'Action & Adventure'}]};
  if(path==='/UserViews')json={Items:views.map((Name,i)=>({Name,Id:String(i+1)}))};
  if(path.includes('Resume'))json={Items:[{...item,UserData:{PlaybackPositionTicks:32e9}}]};
  if(path==='/Shows/NextUp')json={Items:[{...item,Name:'Into the night',Type:'Episode',SeriesName:'Northern Lights',Id:'ep',ParentIndexNumber:3,IndexNumber:8}]};
@@ -146,7 +147,7 @@ async function check(p,name,selectors,center=[]){
   assert(railBox.x<1&&railBox.height>railBox.width);
   await tv.keyboard.press('g');await tv.waitForSelector('#tiles .poster');
   await check(tv,'07-grid',['#tabs','#tabs button:last-child','#tiles .poster']);
-  assert(await rail.evaluate(el=>el===document.querySelector('header nav')&&el.children.length===5));
+  assert(await rail.evaluate(el=>el===document.querySelector('header nav')&&el.children.length===6));
   assert.deepEqual(await rail.boundingBox(),railBox);
   await tv.evaluate(()=>openConnect('party'));
   await checkCloseButton(tv,'#connection [data-do=close]');
@@ -182,6 +183,23 @@ async function check(p,name,selectors,center=[]){
   assert(dimensions.gap>=10&&dimensions.icon<=26&&dimensions.button>=44&&dimensions.saved==='true'&&!dimensions.text);
   assert(dimensions.back>dimensions.brand+12&&dimensions.clipTop>dimensions.brand&&dimensions.scroll===77&&dimensions.back===dimensions.focused);
   console.log('PASS C1 grid, fixed title geometry, saved heart and logo clearance after scrolling');
+  await p.reload();await p.waitForSelector('#row1 .poster');
+  for(const [name,page] of [['tv',tv],['c1',c1],['phone',p]]){
+   if(name==='phone')await page.setViewportSize({width:320,height:680});
+   await page.click('header [data-action=discover]');
+   await page.waitForSelector('#discoverGrid .poster');
+   await page.click('[data-action="filter:genre"]');
+   await page.locator('.discoverMenu [data-index="1"]').click();
+   await page.waitForSelector('#discoverGrid .poster');
+   await check(page,'discover-'+name,['#tabs','#tabs button:nth-child(2)','#gridCount','header nav','#tiles .poster']);
+   assert(await page.evaluate(()=>Array.from(document.querySelectorAll('header nav button,#tabs button')).every(b=>{
+    const rect=b.getBoundingClientRect(),next=b.nextElementSibling;
+    if(rect.width<43||rect.height<43)return false;
+    if(!next)return true;
+    const other=next.getBoundingClientRect();
+    return rect.bottom<=other.top+1||rect.right<=other.left+1
+   })),name+' Discover controls should be separate touch targets')
+  }
   console.log(JSON.stringify(issues));if(!process.env.BASELINE)assert.deepEqual(issues,[])
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

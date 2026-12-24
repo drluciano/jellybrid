@@ -278,7 +278,10 @@ async function toggleFavorite(item=current,button=$('#favorite')){
  finally{button.removeAttribute('aria-busy')}
 }
 let favoriteRow;
-function gridRow(){return $('#favoritesGrid')?favoriteRow:rows[row]}
+function gridRow(){
+ const discover=$('#discoverGrid');
+ return discover?discover.catalog:$('#favoritesGrid')?favoriteRow:rows[row]
+}
 async function favorites(position=0,filter='Movie,Series'){
 
  const r=favoriteRow={favorites:true,filter,pos:0,items:[],total:0};

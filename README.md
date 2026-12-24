@@ -69,13 +69,17 @@ The download endpoint requires a configured browser origin and both sign-ins. Th
 
 In **Both** mode, play a local movie or episode and open **Subtitles → Find online subtitles**. Jellybrid requests English text tracks from your configured Remux providers and keeps the local video playing through Jellyfin. This requires a matching catalog entry. Check the timing if the cut differs and use **Subtitle delay** to adjust it. Online selections apply to playback only.
 
+Open **Discover** to browse the catalog by type, genre and sort order. **Movies** and **Shows** use Remux’s daily Popular ranking by default. You can switch to New, Trending, Top rated or A–Z. New uses the New Movies and New Shows collections when present, falling back to digital release dates for movies and premiere dates for shows. Back restores the filters and selected poster.
+
+With both servers connected, the type menu also offers **My Movies** and **My Shows**. These use Jellyfin’s genres and sort by premiere date, rating, name or play count. Local-only profiles go directly to their Jellyfin library.
+
 Search shows a grid of posters with the year, media type and source. Use the arrow keys or remote to move between results. Back from a title returns to the selected card.
 
 On a computer or phone, open your Jellybrid address in a browser and sign in. The desktop layout uses native scrolling, sideways swipes and shelf arrows. Phones use bottom navigation and a three-column grid. Browser playback can use the server's H.264/AAC HLS output through the locally hosted hls.js library. A server capable of converting the source is required for incompatible formats.
 
 Use **Enter fullscreen** in the browser navigation or player, then **Exit fullscreen** to return. On phones that only support fullscreen video, the control appears in the player and opens the native video view. Jellybrid passes the selected text track and its delay to the native player. Your device controls the appearance there. Jellybrid restores your caption styling on exit. The TV app omits these controls.
 
-Home, Search, Library, Favorites and Connect stay in the same places throughout browsing. On LG and wide desktops, move Left to the side menu and Right to return to the content. Phones keep the five controls at the bottom. Back sits inside the page. The app honors the device’s reduced motion setting.
+Home, Search, Discover, Library, Favorites and Connect stay in the same places throughout browsing. On LG and wide desktops, move Left to the side menu and Right to return to the content. Phones keep the six controls at the bottom. Back sits inside the page. The app honors the device’s reduced motion setting.
 
 On LG, each shelf has a View all button. Press Left at the first poster, then OK, or press the remote's yellow key (G on a keyboard) from a shelf. The TV grid fits eight posters per row on a 1920 × 1080 app canvas and seven on a 1280 × 720 canvas. An outlined heart beside the title turns teal when saved. Press Up from its first row to select another library. Back returns to the shelf. Returning from a title preserves the selected poster.
 

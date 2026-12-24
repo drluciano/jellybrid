@@ -20,7 +20,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  const favorites=new Set();
  let failSave=false;
  let checkLibrary=false,fileUnavailable=false,download,moreJobs=[];
- const release='2'.repeat(32);
+ const release='2'.repeat(32),discoveries=[];
  const localId='11111111111111111111111111111111',sourceRequests=[],network=[],localHearts=new Set();
  // Reproduce the ratio of a partial listing to full dialogue, without using
  // any real subtitles. Keep the first two minutes free for timing checks.
@@ -77,6 +77,15 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    stopped=0;json={PlaybackPositionTicks:0}
   }
   if(path.endsWith('/Items/Resume'))json={Items:stopped?[{...movie,Type:'Episode',SeriesId:'show',SeriesName:show.Name,ParentIndexNumber:2,IndexNumber:1,RunTimeTicks:120e7,UserData:{PlaybackPositionTicks:stopped}}]:[]};
+  if(path==='/Genres')json={Items:['Action & Adventure','Drama','Western'].map(Name=>({Name})),TotalRecordCount:3};
+  if(path==='/Items'&&url.searchParams.get('Limit')==='48'){
+   const params=url.searchParams,start=Number(params.get('StartIndex')),source=params.get('IncludeItemTypes')==='Movie'?movie:show;
+   const total=params.get('Genres')==='Western'?0:68;
+   discoveries.push(params);
+   if(start)await new Promise(done=>setTimeout(done,250));
+   const Items=Array.from({length:Math.min(48,total-start)},(_,i)=>({...source,Id:source.Id+(i+start)}));
+   return r.fulfill({headers,json:{Items,TotalRecordCount:total}})
+  }
   if(path==='/Items')json={Items:Array(32).fill(Number(url.searchParams.get('ParentId'))%2?show:movie),TotalRecordCount:32};
   if(path==='/Items'&&url.searchParams.get('Filters')==='IsFavorite'){
    const Items=[movie,show].filter(x=>favorites.has(x.Id)&&url.searchParams.get('IncludeItemTypes').includes(x.Type)).map(x=>({...x,UserData:{IsFavorite:true}}));
@@ -225,6 +234,26 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    return Math.abs(box.y+box.height/2-line.y-line.height/2)<1
   }));
  }
+ await p.click('header [data-action=discover]');await p.waitForSelector('#discoverGrid .poster');
+ assert.equal(discoveries.at(-1).get('SortBy'),'PopularityDay');
+ await focused('[data-action="filter:kind"]');
+ await key('Enter');await key('ArrowDown');await key('Enter');await p.waitForSelector('#discoverGrid .poster');
+ assert.equal(discoveries.at(-1).get('IncludeItemTypes'),'Series');
+ await key('ArrowRight');await key('Enter');await p.waitForSelector('.discoverMenu [data-index="0"]:focus');
+ await key('ArrowRight');await key('Enter');await p.waitForSelector('#discoverGrid .poster');
+ assert.equal(discoveries.at(-1).get('Genres'),'Action & Adventure');
+ await key('ArrowRight');await key('Enter');await key('ArrowDown');await key('Enter');await p.waitForSelector('#discoverGrid .poster');
+ assert.equal(discoveries.at(-1).get('ParentId'),'5');assert(!discoveries.at(-1).has('SortBy'));
+ await key('ArrowDown');await focused('#tiles [data-n="0"]');
+ for(let j=0;j<7;j++)await key('ArrowDown');
+ await p.waitForSelector('#tiles [data-n="49"]:focus');
+ assert.equal(discoveries.at(-1).get('StartIndex'),'48');
+ await key('Enter');await p.waitForSelector('#season');await key('Escape');await p.waitForSelector('#tiles [data-n="49"]:focus');
+ assert.equal(await p.locator('#tabs .picked').textContent(),'New');
+ await p.click('[data-action="filter:genre"]');
+ await p.locator('.discoverMenu button').filter({hasText:'Western'}).click();await p.waitForSelector('#discoverGrid .discoverEmpty');
+ await key('Escape');await p.waitForSelector('#row0 .poster:focus');
+ console.log('PASS: Discover remote navigation, server genre filter, verified new shows, paging, title return and empty results');
  await hover('header [data-action=search]');
  await hover('#row0 .viewAll');
  await hover('#row0 [data-n="2"]');
@@ -703,6 +732,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await key('ArrowRight');await focused('.heroHeart');await key('ArrowRight');await focused('.heroInfo');
  await key('ArrowUp');await focused('header [data-action=home]');
  await key('ArrowDown');await focused('header [data-action=search]');
+ await key('ArrowDown');await focused('header [data-action=discover]');
  await key('ArrowDown');await focused('header [data-action=library]');
  await key('ArrowRight');await focused('#row1 .poster');
  await p.click('header [data-action=account]');await p.click('[data-action=askLogout]');await p.click('[data-action=logout]');

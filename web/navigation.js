@@ -20,7 +20,7 @@ if(reducedMotion.addEventListener)reducedMotion.addEventListener('change',motion
 else reducedMotion.addListener(motionPreference);
 
 function header(){
- const actions=[['home','Home'],['search','Search'],['library','Library'],['favorites','Favorites'],['connect','Connect']];
+ const actions=[['home','Home'],['search','Search'],['discover','Discover'],['library','Library'],['favorites','Favorites'],['connect','Connect']];
  return '<header>'+brand+'<nav aria-label="Main">'+actions.map(([key,title])=>navButton(key,title,false)).join('')+
   '</nav>'+fullscreenButton()+navButton('account',primarySession().name,false)+'</header>'
 }
@@ -91,7 +91,7 @@ function focusContent(){
  if(screen==='setup'||screen==='login'){
   focus($('.setupModes [aria-current],.login [data-action]')||$('.setupModes button'));return
  }
- if(screen==='grid'){if(gridRow().items.length)renderGrid();else focus($('#tabs .picked'));return}
+ if(screen==='grid'){if(!$('#discoverGrid')&&gridRow().items.length)renderGrid();else focus($('#tabs .picked'));return}
  if(screen==='home'){
   if(rows[row]&&rows[row].items.length)renderRows();
   else focus($('#hero button'));
@@ -113,7 +113,7 @@ function enterLibrary(){
  let n=rows.findIndex(r=>r.name===libraryName);
  if(n<0)n=rows.findIndex(r=>!wideRow(r));
  if(n<0){toast('No collections are available.');return}
- if(screen!=='grid'||$('#favoritesGrid'))remember();
+ if(screen!=='grid'||$('#favoritesGrid,#discoverGrid'))remember();
  grid(n)
 }
 
@@ -135,7 +135,10 @@ function captureRoute(position){
  const term=$('#find input'),season=$('#season');
  let restore;
  if(where==='setup'||where==='login')restore=()=>setup(true);
- else if($('#favoritesGrid')){
+ else if($('#discoverGrid')){
+  const catalog=gridRow();
+  restore=()=>discover(catalog,true)
+ }else if($('#favoritesGrid')){
   const {pos,filter}=favoriteRow;
   restore=()=>favorites(pos,filter)
  }else if(where==='grid'){
