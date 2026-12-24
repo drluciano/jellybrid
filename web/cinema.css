@@ -1,0 +1,250 @@
+/* OLED surfaces and typography. UI chrome stays independent of caption preferences. */
+@font-face{
+ font-family:Inter;src:url("vendor/inter.woff2") format("woff2");
+ font-style:normal;font-weight:100 900;font-display:swap
+}
+html{color-scheme:dark}
+body{font-weight:380;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.page h1,.setupIntro h1,.login h1,.streamHeading h2{font-weight:350;letter-spacing:-.025em}
+h2,.page h2,.streamHeading h2,.connectTitle h2{font-weight:390;letter-spacing:-.02em}
+strong,b,.setupModes strong,.code{font-weight:500}
+button,input,select,#tabs button,#qualities button,#favorite,#sourceMode button,.setting,.settings #source,
+.web header button,header button,header .navButton.active,.web #app header button,.watchActions button{
+ border-radius:var(--jb-action-radius);font-weight:420
+}
+#app .brand{
+ flex:none;font-size:1.24vw;line-height:1;font-weight:310;color:#fff;letter-spacing:.72em;
+ text-transform:uppercase;white-space:nowrap;margin:0
+}
+#app .brand img{display:block;width:2.12em;height:3.25em;margin-right:1.7em}
+.web #app .brand{font-size:clamp(.76rem,1.24vw,1.3rem)}
+.web #app .auth .brand{font-size:1rem}
+#app header nav{background:none;border:0}
+#app header .navButton{color:var(--soft);background:transparent}
+header .profilePic{height:1.6rem;width:1.6rem;border-radius:50%;object-fit:cover;margin-right:.5rem}
+header button .profilePic+svg{display:none}
+#app header .navButton.active,#app header .connectedNow{color:var(--mint)}
+#app header .navButton svg,#app header .pageBack svg,#app .heartIcon,
+#connection .connectTitle button svg,.streamHeading button svg{stroke-width:1.45}
+#app header .pageBack{background:transparent}
+body:not(.usingCursor) #app header button:focus,body:not(.playing) #app header button.pointed{
+ background:var(--jb-bg-selected);color:var(--mint);box-shadow:0 0 0 2px var(--mint)
+}
+#app .collection,#streamChecks{background:#000}
+#app .panel,.settings,.setupModes button,.downloadRelease,.downloadJob,#connection section,#cinema #picker,
+#app #subtitleEditor .stylePanel{border-radius:var(--jb-panel-radius);border:1px solid #ffffff20}
+#connection section,#app .panel,#streams section{background:var(--jb-bg-panel)}
+#app .panel{border-color:#ffffff25}
+#app .panel .code{letter-spacing:.12em;font-weight:320}
+#app .setupModes button{border-radius:var(--jb-card-radius)}
+#app .setupModes strong{font-weight:440;letter-spacing:-.01em}
+#app .setupModes small{font-weight:380}
+#app .eyebrow{font-weight:460;letter-spacing:.18em}
+#app .page h1{letter-spacing:-.024em}
+#app .page .desc,#app #hero .desc{font-weight:320;color:#e5e5e7}
+#app .page .facts{color:#ccc;font-weight:380}
+#app .page .primaryPlay{padding:.78rem 1rem;font-size:1.04rem;font-weight:480}
+#app .progressLine,#downloadBody progress{height:.2rem}
+#app .downloadJob{background:var(--jb-bg-control);border-radius:var(--jb-card-radius)}
+#downloadBody [data-clear]{width:auto;font-size:.91rem;margin:0 0 .75rem}
+#downloadBody .downloadJob button[data-op=next]{background:var(--jb-bg-selected);color:var(--mint)}
+body:not(.usingCursor) #downloadBody .downloadJob button:focus,#downloadBody .downloadJob button.pointed{
+ background:var(--mint);color:black
+}
+#app #sourceMode{border-radius:var(--jb-card-radius)}
+#app #streamList button,#app .trackList button,#app .choice.episode{border-radius:var(--jb-card-radius)}
+#app .savedHeart{color:var(--mint)}
+body.usingCursor #favorite[aria-pressed=true],#favorite[aria-pressed=true]:not(:focus){background:var(--jb-bg-selected);color:var(--mint)}
+#app .cover{border:0;border-radius:var(--jb-card-radius)}
+#app .caption,#app #tiles .caption{font-weight:350;letter-spacing:0}
+#app .checkRow,.cardMeta,.resultMeta,#gridCount{font-weight:375}
+#app .bar{height:.15rem}
+#app .poster.pointed .cover,body:not(.usingCursor) #app .poster:focus .cover{
+ transform:none;box-shadow:0 0 0 2px #000,0 0 0 4px var(--mint)
+}
+#app .poster.pointed .caption{color:#fff}
+#app #art:after{
+ background:linear-gradient(90deg,#000 0%,#000 22%,rgba(0,0,0,.79) 39%,rgba(0,0,0,.22) 67%,transparent 88%),
+ linear-gradient(0deg,#000 1%,rgba(0,0,0,.75) 22%,transparent 72%)
+}
+#app #art .backdrop{object-position:55% 35%;width:80%}
+#app[data-screen=home] #art:after{
+ background:linear-gradient(90deg,#000 0%,#000 21%,rgba(0,0,0,.82) 34%,rgba(0,0,0,.56) 46%,transparent 68%),
+ linear-gradient(0deg,#000,rgba(0,0,0,.45) 12%,transparent 36%)
+}
+#app #hero{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-shadow:none}
+#app #hero h1{
+ margin:0;line-height:1.18;font-weight:330;letter-spacing:.01em;overflow-wrap:anywhere;
+ -webkit-line-clamp:2;max-width:100%;padding-bottom:.06em
+}
+#app #hero h1.shortTitle{font-weight:300;text-transform:uppercase;letter-spacing:.23em}
+#app #hero .facts{display:flex;align-items:center;color:#e1e1e3;line-height:1.36;max-width:100%;margin:.8em 0;font-weight:330}
+#hero .facts:empty,#hero .desc:empty{display:none}
+#hero .facts span{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+#hero .facts small{flex:none;font-size:.74em;letter-spacing:.025em;border:1px solid #ffffffbf;border-radius:2px;padding:.08em .46em;margin-left:1.05em}
+#app #hero .desc{-webkit-line-clamp:2;line-height:1.42;max-height:2.84em;overflow-wrap:anywhere}
+.heroActions,.heroActions button,.shelf .viewAll{display:flex;align-items:center;justify-content:center}
+.heroActions{margin-top:1.6em}
+#hero .heroActions button{
+ background:transparent;padding:0;width:2.45em;height:2.45em;min-height:0;margin:0;
+ color:white;border-radius:var(--jb-action-radius);font-size:1em;flex:none
+}
+#hero .heroActions button+button{margin-left:.42em}
+.web #hero .heroActions button,.web #app .shelf h2 .viewAll{min-width:44px;min-height:44px}
+#hero .heroActions .heroAction{background:#fafafa;color:#070707;width:auto;padding:0 2.1em;margin-right:.5em;font-weight:390;gap:0}
+#hero .heroActions svg,.shelf .viewAll svg{width:1.28em;height:1.28em;stroke-width:1.4;stroke:currentColor;fill:none;margin:0;stroke-linecap:round;stroke-linejoin:round}
+#hero .heroAction svg{width:1.02em;height:1.02em;margin-right:.52em}
+#hero .heroAction .solid{fill:currentColor;stroke:none}
+#hero .heroHeart[aria-pressed=true] svg{fill:var(--mint);stroke:var(--mint)}
+body:not(.usingCursor) #hero .heroActions button:focus,body:not(.playing) #app #hero button.pointed,
+body:not(.usingCursor) #shelves .viewAll:focus,body:not(.playing) #app #shelves .viewAll.pointed{
+ background:var(--mint);color:black;box-shadow:none
+}
+body:not(.usingCursor) #hero .heroHeart:focus svg,#hero .heroHeart.pointed svg{stroke:black}
+#app #shelves h2{font-weight:320;letter-spacing:-.01em}
+#app .shelf h2 .viewAll{padding:0;margin:0 0 0 .25em;min-width:0;min-height:0;width:1.75em;height:1.75em;background:none;color:white;font-size:.8em;border-radius:50%}
+.shelf .viewAll svg{width:1em;height:1em}
+#app .wide .inProgress:after{content:"";position:absolute;left:3.5%;right:3.5%;bottom:5%;background:#ffffff55;height:.16rem;border-radius:.2rem}
+#app .wide .bar{left:3.5%;bottom:5%;height:.16rem;border-radius:.2rem;transform-origin:left;transform:scaleX(.93);z-index:1}
+#app .cardMeta{color:#c1c1c3;line-height:1.3;font-weight:340}
+#app .wide .caption{margin-top:.4em;line-height:1.25}
+#app .railControls button{background:none;border:0}
+#app .railControls svg{stroke-width:1.5}
+.web #app header .fullPage{
+ flex:none;display:flex;justify-content:center;align-items:center;width:44px;height:44px;padding:0;margin-left:auto
+}
+.web #app header .fullPage svg,#cinema #soundbuttons #expand svg{margin:0;width:1.23rem;height:1.23rem}
+.web #app header .fullPage+.navButton:last-child{margin-left:.55rem}
+.web #cinema #soundbuttons #expand{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:.55rem}
+
+/* Align the remote's side rail with the header mark and leave the artwork unobstructed. */
+@media(min-width:1101px){
+ #app[data-screen=home] header{
+  position:fixed;left:0;right:auto;top:0;bottom:0;width:8.35vw;height:100%;background:#000;
+  flex-direction:column;padding:0;border:0;align-items:center
+ }
+ #app[data-screen=home] header .brand{position:absolute;top:4vh;left:3.1vw;pointer-events:none;align-items:flex-start;line-height:2.2}
+ .web #app.scrolled[data-screen=home] .brand{opacity:0}
+ #app[data-screen=home] header nav{
+  position:absolute;left:0;top:17.6vh;width:100%;transform:none;
+  flex-direction:column;justify-content:space-between;padding:0;height:43.3vh
+ }
+ #app[data-screen=home] header .navButton{
+  display:flex;align-items:center;justify-content:center;position:relative;flex:none;
+  height:3.45vw;width:3.45vw;min-width:44px;min-height:44px;
+  margin:0;padding:0;border:0;font-size:1.44vw;color:#e6e6e6
+ }
+ #app[data-screen=home] header .navButton svg{margin:0;height:1.09em;width:1.09em}
+ #app[data-screen=home] header .navButton.active{color:var(--mint)}
+ #app[data-screen=home] header .active:before{content:"";position:absolute;left:-.3vw;top:30%;bottom:30%;width:2px;background:var(--mint)}
+ #app[data-screen=home] header .navButton span{
+  position:absolute;left:115%;display:none;color:white;background:#141415;
+  border-radius:var(--jb-action-radius);font-size:.84em;font-weight:400;padding:.58em 1em;max-width:25vw
+ }
+ body:not(.usingCursor) #app[data-screen=home] header button:focus span,#app[data-screen=home] header button.pointed span{display:block}
+ #app[data-screen=home] header>.navButton:last-child{margin:auto 0 6.8vh;border-radius:50%;background:var(--jb-bg-control);width:2.8vw;height:2.8vw}
+ #app[data-screen=home] header>.navButton:last-child svg{color:#eee}
+ #app[data-screen=home] .profilePic{width:100%;height:100%;margin:0}
+ .web #app[data-screen=home] header .fullPage{margin:auto 0 1.7vh}
+ .web #app[data-screen=home] header .fullPage+.navButton:last-child{margin:0 0 6.8vh}
+ #app[data-screen=home] #art{height:40vw}
+ #app[data-screen=home] #art .backdrop{width:66%;object-position:50% 34%}
+ #app[data-screen=home] #art:after{
+  background:linear-gradient(90deg,#000 34%,rgba(0,0,0,.79) 44%,rgba(0,0,0,.48) 54%,transparent 71%),
+  linear-gradient(0deg,#000,rgba(0,0,0,.57) 12%,transparent 35%)
+ }
+ #app[data-screen=home] #hero{
+  width:62vw;height:33.1vw;min-height:0;max-height:none;padding:5.1vw 0 0 10.4vw;
+  font-size:1.24vw
+ }
+ #app #hero h1{font-size:2.95vw}
+ #app #hero h1.shortTitle{font-size:2.65vw;letter-spacing:.7em;font-weight:280}
+ #app #hero h1.longTitle{font-size:2.2vw}
+ #app #hero .heroActions{margin-top:1.95em}
+ #app #hero .desc{font-size:1.42vw;max-width:36vw}
+ #app #hero .facts{font-size:1.34vw;white-space:nowrap;letter-spacing:.025em}
+ #app #shelves{--gutter:10.4vw;--gap:1vw}
+ #app #shelves h2{font-size:1.93vw;line-height:1.2;height:2.7vw;min-height:0;margin-bottom:1.6vw}
+ .web #app #shelves h2{margin-right:2vw;margin-bottom:.75vw}
+ .web #app #shelves .rail{padding-right:2vw}
+ .web #app #shelves .poster{scroll-margin-block:2rem}
+ .web #app.webHome{scroll-padding-top:1.2rem}
+ .web #app #shelves .caption{font-size:1.13vw}
+ #app #shelves .wide .caption{font-size:1.42vw}
+ #app #shelves .wide .cardMeta{font-size:1.15vw;margin-top:.24em}
+}
+.tv #shelves{margin-left:10.4vw;margin-right:2vw}
+.tv #shelves .shelf{height:48vh}
+.tv #shelves .wide{height:41.5vh}
+.tv #shelves .cover{height:17.46vw}
+.tv #shelves .wide .cover{height:11.88vw}
+.tv #shelves .caption{font-size:1.18vw;margin-top:.5vw}
+.tv #shelves .count{display:none}
+.tv #shelves .shelf{overflow:hidden;margin-inline:-.55vw;padding-inline:.55vw}
+.tv #app[data-screen=home] #hero{height:31vw}
+.tv #app[data-screen=home].resumeHome #hero{height:33.1vw}
+.tv #shelves .shelf:not(.wide) h2{margin-bottom:.9vw}
+.tv #shelves .shelf:not(.wide) .caption{line-height:1.2}
+.tv #hero .heroActions button{min-width:2.8vw}
+@media(min-width:701px) and (max-width:1100px){
+ .web #app header>.navButton:last-child span{display:none}
+ .web #app header>.navButton:last-child svg{margin:0}
+ .web #app header .profilePic{margin:0}
+ .web #app header .brand{font-size:.8rem;letter-spacing:.4em}
+ .web #app header .brand img{margin-right:.8em}
+ .web #app header nav .navButton{padding:.7rem}
+ .web #app header nav .navButton span{display:none}
+ .web #app header nav .navButton svg{margin:0;width:1.35rem;height:1.35rem}
+ .web #app #hero h1.shortTitle{font-size:2rem}
+ .web #app #hero h1.longTitle{font-size:1.85rem}
+ .web #app #hero .desc{max-width:53vw}
+}
+@media(max-width:700px){
+ .web #app .brand{font-size:.72rem;letter-spacing:.38em}
+ .web #app .brand img{margin-right:.9em}
+ .web #app header nav{background:#000;border-top:1px solid #ffffff20}
+ .web #app header nav .navButton{padding:.2rem .15rem;min-width:17vw;min-height:46px}
+ .web #app header nav .navButton svg{height:1.18rem;width:1.18rem}
+ .web #app header>.navButton:last-child{min-width:44px;padding:.5rem;justify-content:center}
+ .web #app header>.navButton:last-child span{display:none}
+ .web #app header>.navButton:last-child svg{margin:0}
+ .web #app header .profilePic{margin:0}
+ .web #app #art .backdrop{width:100%;object-position:61% 30%;mask-image:none}
+ .web #app #art:after,.web #app[data-screen=home] #art:after{
+  background:linear-gradient(0deg,#000 1%,rgba(0,0,0,.91) 30%,rgba(0,0,0,.5) 63%,rgba(0,0,0,.45) 82%,rgba(0,0,0,.86))
+ }
+ .web #app #hero{min-height:27rem;padding:8rem var(--gutter) 1.6rem}
+ .web #app #hero h1.shortTitle{font-size:clamp(1.35rem,5.8vw,2.15rem);letter-spacing:.18em}
+ .web #app #hero h1.longTitle{font-size:1.5rem}
+ .web #app #hero .facts{font-size:.82rem}
+ .web #app .heroActions{margin-top:1.2rem}
+ .web #app .heroActions button{min-width:44px;min-height:44px}
+ .web #app .shelf h2 .viewAll{min-height:44px;min-width:44px;margin-left:0}
+ .web #app .shelf h2 .viewAll svg{width:1.16rem;height:1.16rem}
+ .web #app .wide .caption{font-size:1rem}
+ .web #app .wide .cardMeta{font-size:.85rem}
+ .web #app #hero .facts span{white-space:nowrap}
+ .web #app .navButton{max-width:22vw}
+ .web #app #shelves .shelf:not(.wide) .caption{line-height:1.36}
+}
+@media(max-height:500px) and (min-width:701px){
+ .web #app #hero{min-height:22rem;padding-top:5rem;padding-bottom:1.25rem}
+ .web #app #hero .heroActions{margin-top:.7rem}
+}
+#cinema #hud{background:linear-gradient(180deg,#000e,rgba(0,0,0,.48) 13%,transparent 32%,transparent 51%,rgba(0,0,0,.55) 74%,#000f)}
+#cinema #transport button{background:transparent}
+#cinema #transport #toggle{width:4.25rem;height:4.25rem;background:#fafafa;color:#000}
+#cinema #transport button:not(#toggle) svg{filter:drop-shadow(0 1px 3px #000b)}
+#cinema #transport button svg{width:1.78rem;height:1.78rem;stroke-width:1.4}
+#cinema #transport #toggle svg{width:2.1rem;height:2.1rem}
+#cinema #topline #leave,#cinema #topline .extra{border:none;background:transparent}
+#cinema #soundbuttons button{border-radius:var(--jb-action-radius)}
+#cinema #timeline{font-weight:400;font-variant-numeric:tabular-nums}
+#cinema #seekline{height:.18rem}
+#cinema #thumb{width:.78rem;height:.78rem;box-shadow:none}
+#cinema #seek:focus #thumb,#cinema #seek.pointed #thumb,#cinema #hud.preview #thumb{width:1.02rem;height:1.02rem}
+#cinema #hud #transport button.pointed,#cinema .navmode #transport button:focus,
+#cinema #hud #topline button.pointed,#cinema .navmode #topline button:focus{background:var(--mint);color:black}
+@media(prefers-reduced-motion:reduce){
+ .tv .poster,.tv .rail,.tv .backdrop,.tv .cover,.tv #tiles{animation:none;transition:none}
+}

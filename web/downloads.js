@@ -7,7 +7,7 @@ function releaseId(source){
 }
 function downloadControl(){
  if(!downloadsEnabled()||current.disk||!['Movie','Episode'].includes(current.Type))return '';
- return '<button class="restart saveRelease" data-action="download"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download to library</button>'
+ return '<button class="restart saveRelease" data-action="download">'+icon('download')+'Download to library</button>'
 }
 // Keep a long-running client up to date after leaving the queue. No
 // background traffic on profiles that haven't started a transfer.
@@ -49,18 +49,20 @@ async function downloadRequest(data){
   return result.jobs
  }finally{clearTimeout(timer)}
 }
-function jobView(j){
+function jobView(j,position){
  const progress=j.total?Math.min(100,100*j.bytes/j.total):0;
  const size=n=>n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
  const stats=j.status==='downloading'?[Math.floor(progress)+'%',size(j.bytes)+' of '+size(j.total),
   j.speed?size(j.speed)+'/s':'',j.speed?clock(Math.ceil((j.total-j.bytes)/j.speed))+' left':''].filter(Boolean).join(' · '):'';
- const note=j.message||({checking:'Checking release…',queued:'Queued',indexing:'Updating Jellyfin…'})[j.status]||stats;
+ const note=j.message||({checking:'Checking release…',queued:position===1?'Up next':'Queued · '+position,indexing:'Updating Jellyfin…'})[j.status]||stats;
  const cancel=['queued','checking','downloading'].includes(j.status);
  const scan=j.status==='saved'&&!j.scanned;
  return '<article class="downloadJob '+j.status+'"><strong>'+escapeHTML(j.title||'Checking release')+'</strong>'+
   (j.quality?'<span>'+escapeHTML(j.quality)+'</span>':'')+
   (stats?'<progress max="100" value="'+progress+'"></progress>':'')+
-  '<p>'+escapeHTML(note)+'</p>'+(cancel||scan?'<button data-job="'+j.id+'" data-op="'+(cancel?'cancel':'scan')+'">'+(cancel?'Cancel download':'Request scan')+'</button>':'')+'</article>'
+  '<p>'+escapeHTML(note)+'</p>'+
+  (position>1?'<button data-job="'+j.id+'" data-op="next">Download next</button>':'')+
+  (cancel||scan?'<button data-job="'+j.id+'" data-op="'+(cancel?'cancel':'scan')+'">'+(cancel?'Cancel download':'Request scan')+'</button>':'')+'</article>'
 }
 function openDownloads(confirm){
  if(!downloadsEnabled()||loading||$('#trackDialog'))return;
@@ -75,12 +77,17 @@ function openDownloads(confirm){
   clearTimeout(timer);clearPointer();overlay.remove();focus(trigger)
  }
  function render(jobs){
-  const previous=document.activeElement.dataset.job,scroll=body.scrollTop;
-  body.innerHTML='<p class="downloadHint">Transfers run on your server, even when you close Jellybrid.</p>'+
-   (jobs.length?jobs.map(jobView).join(''):'<p>No downloads yet. Select a streaming release to save it.</p>')+
+  const active=document.activeElement,previous=active.dataset,scroll=body.scrollTop;
+  const history=jobs.some(j=>['saved','failed','cancelled'].includes(j.status));
+  let queued=0;
+  body.innerHTML=(history?'<button data-clear>Clear finished</button>':'')+
+   '<p class="downloadHint">Transfers run on your server, even when you close Jellybrid.</p>'+
+   (jobs.length?jobs.map(j=>jobView(j,j.status==='queued'?++queued:0)).join(''):'<p>No downloads yet. Select a streaming release to save it.</p>')+
    (jobs.some(j=>j.status==='saved')?'<button data-refresh>Refresh libraries</button>':'');
   body.scrollTop=scroll;
-  if(previous)focus(body.querySelector('[data-job="'+previous+'"]')||overlay.querySelector('[data-close]'));
+  const restore=previous.job?'[data-job="'+previous.job+'"][data-op="'+previous.op+'"]':
+   active.hasAttribute('data-clear')?'[data-clear]':active.hasAttribute('data-refresh')?'[data-refresh]':null;
+  if(restore&&body.querySelector(restore))focus(body.querySelector(restore));
   else if(!overlay.contains(document.activeElement))focus(overlay.querySelector('[data-close]'));
   if(jobs.some(j=>['queued','checking','downloading','indexing'].includes(j.status)))timer=setTimeout(()=>update(),2000)
  }
@@ -109,7 +116,16 @@ function openDownloads(confirm){
   if(b.hasAttribute('data-refresh')){close();home(true);return}
   if(b.hasAttribute('data-list')){update();return}
   if(b.hasAttribute('data-confirm')){update(request);return}
-  if(b.dataset.op==='scan'){update({action:'scan',id:b.dataset.job});return}
+  if(b.dataset.op==='scan'||b.dataset.op==='next'){
+   body.scrollTop=0;
+   update({action:b.dataset.op,id:b.dataset.job});return
+  }
+  if(b.hasAttribute('data-clear')){
+   clearTimeout(timer);stamp++;
+   request={action:'clear'};
+   body.innerHTML='<h3>Clear finished downloads?</h3><p>This removes completed, failed and cancelled entries from your history. Your files, active transfer and queue stay in place.</p><button data-list>Keep history</button><button data-confirm>Clear finished</button>';
+   focus(body.querySelector('button'));return
+  }
   if(b.dataset.op==='cancel'){
    clearTimeout(timer);stamp++;
    request={action:'cancel',id:b.dataset.job};

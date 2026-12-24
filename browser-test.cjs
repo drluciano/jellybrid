@@ -8,7 +8,7 @@ const origin=live?new URL(process.env.JELLYBRID_ORIGIN).origin:'http://127.0.0.1
 relay.removeAllListeners('request');
 relay.on('request',(req,res)=>{
  const file=req.url==='/'?'index.html':req.url.slice(1);
- const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'};
+ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'};
  const type=mime[path.extname(file)];
  if(!type||!/^[a-zA-Z0-9./-]+$/.test(file)||file.includes('..')||!fs.existsSync('web/'+file)){res.writeHead(404);res.end();return}
  res.writeHead(200,{'Content-Type':type});
@@ -101,6 +101,12 @@ async function run(){
   const p=await page(browser,1440,900);
   const phone=await page(browser,390,844);
   await shot(p,'web-check');await shot(phone,'mobile-check');
+  await phone.waitForSelector('.fullPage');
+  await click(p,'.fullPage');
+  await p.waitForSelector('.fullPage[aria-label="Exit fullscreen"]');
+  await click(p,'.fullPage');
+  await p.waitForSelector('.fullPage[aria-label="Enter fullscreen"]');
+  console.log('PASS browser fullscreen entry and exit');
   assert.equal(await phone.locator('#app').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   const start=await p.locator('#app').evaluate(el=>el.scrollTop);
   await p.evaluate(()=>window.addEventListener('wheel',e=>{window.wheelState=[e.target.className,e.deltaY,e.defaultPrevented,document.querySelector('#app').scrollHeight,document.querySelector('#app').clientHeight]}));
@@ -128,8 +134,9 @@ async function run(){
   await click(phone,'[data-action=watched]');await phone.waitForFunction(()=>document.querySelector('[data-action=watched]')?.textContent==='Mark unwatched');
   assert.equal(played[0],'POST');await click(phone,'header [data-action=home]');
   console.log('PASS mobile, grid, title, watched, Next Up');
-  await click(p,'#row0 .poster');await p.waitForSelector('.primaryPlay');await shot(p,'desktop-detail');
-  await click(p,'.primaryPlay');
+  await click(p,'.heroInfo');await p.waitForSelector('.primaryPlay');await shot(p,'desktop-detail');
+  await click(p,'.pageBack');await p.waitForSelector('.heroAction');
+  await click(p,'.heroAction');
   try{await playing(p)}catch(err){
    console.log('decode diagnostics',await p.evaluate(()=>[document.querySelector('#status').textContent,typeof Hls,typeof MediaSource,document.querySelector('video')?.error?.message,document.querySelector('video')?.readyState]),requests.length);throw err
   }
@@ -141,6 +148,8 @@ async function run(){
   await p.waitForFunction(()=>document.querySelector('#captions').textContent==='Second line\nAfter seek');
   console.log('PASS invalid subtitle recovery, forced track exclusion, formatted text and caption timing after seek');
   console.log('PASS HLS playback, seek and marker-based intro skipping');
+  await click(p,'#expand');await p.waitForSelector('#expand[aria-label="Exit fullscreen"]');
+  await click(p,'#expand');await p.waitForSelector('#expand[aria-label="Enter fullscreen"]');
   await click(p,'#linkPlayer');await click(p,'[data-mode=remote]');await click(p,'[data-do=create]');try{await p.waitForSelector('#qr svg')}catch(e){console.log('pair state',await p.evaluate(()=>[typeof qrcode,document.querySelector('#connection')?.textContent?.slice(0,130),document.querySelector('#status').textContent]));throw e}
   const remote=await p.inputValue('.inviteLink');await shot(p,'pair-check');
   await phone.evaluate(()=>localStorage.clear());await phone.reload();await phone.waitForSelector('.remoteSetup');

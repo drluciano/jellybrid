@@ -1,6 +1,6 @@
 {
   "name": "jellybrid-tv",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -16,6 +16,8 @@
     "playwright-core": "^1.55.0"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "feather-icons": "^4.29.2",
     "hls.js": "1.7.5",
     "qrcode-generator": "2.0.4",
     "ws": "8.23.4"

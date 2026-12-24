@@ -4,15 +4,40 @@
 const onTV=/Web0S|WebOS|NetCast|SmartTV/i.test(navigator.userAgent);
 document.documentElement.classList.add(onTV?'tv':'web');
 Object.assign(symbols,{
- home:'<path d="M3 10 12 3l9 7v10h-6v-7H9v7H3Z"/>',
- search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
- favorites:'<path d="M12 21 3.9 13A5.8 5.8 0 0 1 12 4.7 5.8 5.8 0 0 1 20.1 13Z"/>',
- account:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
- connect:'<rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M9 8l6 3-6 3Z"/>',
- expand:'<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',
- advance:'<path d="m5 5 11 7-11 7ZM19 5v14"/>',
- right:'<path d="m9 5 7 7-7 7"/>',left:'<path d="m15 5-7 7 7 7"/>'
+ advance:'<path d="m5 5 11 7-11 7ZM19 5v14"/>'
 });
+function fullscreenActive(){
+ return !!(document.fullscreenElement||document.webkitFullscreenElement||player&&player.video.webkitDisplayingFullscreen)
+}
+function canExpandPage(){
+ return !!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
+}
+function fullscreenButton(inPlayer=false){
+ if(onTV||!canExpandPage()&&!(inPlayer&&'webkitEnterFullscreen' in HTMLVideoElement.prototype))return '';
+ const exit=fullscreenActive(),label=exit?'Exit fullscreen':'Enter fullscreen';
+ return '<button '+(inPlayer?'id="expand" data-player="expand"':'class="navButton fullPage" data-action="fullscreen"')+
+  ' aria-label="'+label+'" title="'+label+'">'+icon(exit?'collapse':'expand')+'</button>'
+}
+function syncFullscreen(){
+ const b=$('.fullPage,#expand');
+ if(!b)return;
+ const exit=fullscreenActive();
+ b.title=exit?'Exit fullscreen':'Enter fullscreen';
+ b.setAttribute('aria-label',b.title);
+ b.innerHTML=icon(exit?'collapse':'expand')
+}
+async function toggleFullscreen(){
+ if(onTV)return;
+ try{
+  const root=document.documentElement,v=player&&player.video;
+  if(v&&v.webkitDisplayingFullscreen)v.webkitExitFullscreen();
+  else if(fullscreenActive())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  else if(canExpandPage())await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+  else if(v&&v.webkitEnterFullscreen)v.webkitEnterFullscreen();
+  syncFullscreen()
+ }catch(_){toast('Fullscreen is unavailable in this browser.')}
+}
+if(!onTV)for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,syncFullscreen);
 function navButton(action,title,selected){
  return '<button data-action="'+action+'" aria-label="'+escapeHTML(title)+'" class="navButton'+(selected?' active':'')+'">'+icon(action)+'<span>'+escapeHTML(title)+'</span></button>'
 }
@@ -64,7 +89,7 @@ function webRows(background){
    const section=document.createElement('section');
    section.id='row'+i;section.dataset.row=i;section.className='shelf'+(wideRow(s)?' wide':'');
    const arrow=(symbol,label)=>'<button tabindex="-1" aria-label="'+label+' '+escapeHTML(s.name)+'" data-action="rail:'+i+':'+symbol+'">'+icon(symbol)+'</button>';
-   section.innerHTML='<h2>'+escapeHTML(s.name)+btn('View all','grid:'+i,'viewAll')+'<span class="railControls">'+arrow('left','Previous')+arrow('right','More')+'</span></h2><div class="rail"></div>';
+   section.innerHTML='<h2>'+escapeHTML(s.name)+viewAll(i)+'<span class="railControls">'+arrow('left','Previous')+arrow('right','More')+'</span></h2><div class="rail"></div>';
    const rail=section.lastChild;
    rail.onscroll=()=>{
     s.scroll=rail.scrollLeft;

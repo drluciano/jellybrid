@@ -77,6 +77,23 @@ async function check(p,name,selectors,center=[]){
    });await p.reload();await p.waitForSelector('#row1 .poster')
   };
   await sign(p);
+  for(const width of [320,390,701,960,1101,1440]){
+   await p.setViewportSize({width,height:width<700?740:820});
+   const ready=await p.evaluate(async()=>{
+    await document.fonts.ready;
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    const play=box('.heroAction'),info=box('.heroInfo'),full=box('.fullPage'),account=box('header [data-action=account]');
+    const nav=box('header nav'),brand=box('header .brand');
+    return info.right<innerWidth&&play.width>=44&&play.height>=44&&
+     info.bottom<box('.shelf h2').top&&full.width>=44&&full.height>=44&&
+     (full.bottom<=account.top||full.right<=account.left)&&
+     (nav.top>=brand.bottom||nav.left>=brand.right)&&
+     (nav.bottom<=full.top||nav.right<=full.left||nav.top>=full.bottom)&&
+     document.fonts.check('300 22px Inter')&&
+     getComputedStyle(document.documentElement).backgroundColor==='rgb(0, 0, 0)'
+   });
+   assert(ready,'Home control spacing at '+width)
+  }
   await p.setViewportSize({width:874,height:650});
   await check(p,'02-home',['header nav','#hero','.heroAction'],['header nav']);
   await p.setViewportSize({width:320,height:640});

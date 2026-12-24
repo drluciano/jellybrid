@@ -31,15 +31,15 @@ async function fixture(t,opts={}){
  const remux=await server(async(req,res)=>{
   assert(req.headers.authorization.includes('Token="rm-sample"'));
   const u=new URL(req.url,web);
-  if(u.pathname==='/Users/Me')return res.end(JSON.stringify({Id:'4'.repeat(32),Policy:{EnableContentDownloading:true}}));
+  if(u.pathname==='/Users/Me')return res.end(JSON.stringify({Id:opts.profile||'4'.repeat(32),Policy:{EnableContentDownloading:true}}));
   if(u.pathname==='/Items/'+itemId)return res.end(JSON.stringify({Id:itemId,Name:opts.name||'Winter Tide',Type:opts.tv?'Episode':'Movie',SeriesName:'Long Road',ProductionYear:2026,ParentIndexNumber:2,IndexNumber:4}));
   if(u.pathname.endsWith('PlaybackInfo'))return res.end(JSON.stringify({PlaySessionId:'test-session',MediaSources:[
-   {Id:itemId,Name:'4K UHD',Path:'/remux/'+(opts.changed?itemId:releaseId)+'/Winter Tide',Container:'mkv'}
+   ...(opts.releases||[opts.changed?itemId:releaseId]).map(id=>({Id:itemId,Name:'4K UHD',Path:'/remux/'+id+'/Winter Tide',Container:'mkv'}))
   ]}));
   assert.equal(u.pathname,'/Items/'+itemId+'/Download');
-  assert.equal(u.searchParams.get('MediaSourceId'),releaseId);
+  assert((opts.releases||[releaseId]).includes(u.searchParams.get('MediaSourceId')));
   assert.equal(u.searchParams.get('PlaySessionId'),'test-session');
-  requests.push(u.pathname);
+  requests.push(u.searchParams.get('MediaSourceId'));
   if(opts.redirect){res.writeHead(302,{Location:web});res.end();return}
   res.writeHead(200,{'Content-Type':'video/x-matroska','Content-Length':fakeVideo.length});
   if(opts.invalid)return res.end(Buffer.alloc(fakeVideo.length));
@@ -68,7 +68,7 @@ async function fixture(t,opts={}){
  return {send,waitFor,add,updates,requests,roots,config,temp}
 }
 for(const tv of [false,true])test('publishes the original '+(tv?'episode':'movie')+' once and updates Jellyfin',async t=>{
- const {add,waitFor,updates,requests,roots,temp}=await fixture(t,{tv});
+ const {add,waitFor,updates,requests,roots,temp,send}=await fixture(t,{tv});
  assert.equal((await add()).status,200);
  const job=await waitFor('saved');
  const relative=tv?'Long Road/Season 02/Long Road S02E04 - 2160p JB-222222222222.mkv':'Winter Tide (2026)/Winter Tide (2026) - 2160p JB-222222222222.mkv';
@@ -80,9 +80,31 @@ for(const tv of [false,true])test('publishes the original '+(tv?'episode':'movie
  assert.doesNotMatch(fs.readFileSync(path.join(temp,'queue.json'),'utf8'),/rm-sample|jf-sample|https?:/);
  fs.writeFileSync(path.join(roots[root],relative),'keep me');
  await add();assert.match((await waitFor('failed')).message,/already exists/);
+ assert.deepEqual((await send('clear')).jobs,[]);
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(temp,'queue.json'))),[]);
  assert.equal(requests.length,1);
  assert.equal(fs.readFileSync(path.join(roots[root],relative),'utf8'),'keep me');
  assert.equal(updates.length,1)
+});
+test('Download next preserves the active transfer, queue order and profile boundaries',async t=>{
+ const releases=[releaseId,'5'.repeat(32),'6'.repeat(32),'7'.repeat(32)];
+ const opts={hold:true,releases},f=await fixture(t,opts);
+ await f.add();const running=await f.waitFor('downloading');
+ for(const id of releases.slice(1))await f.send('add',{itemId,releaseId:id});
+ const [,a,b,c]=(await f.send('list')).jobs;
+ assert.equal((await f.send('next',{id:running.id})).status,409);
+ opts.profile='9'.repeat(32);
+ assert.equal((await f.send('next',{id:c.id})).status,404);
+ opts.profile=null;
+ const after=await f.send('next',{id:c.id});
+ assert.deepEqual(after.jobs.map(j=>j.id),[running.id,c.id,a.id,b.id]);
+ await f.send('cancel',{id:b.id});
+ opts.profile='9'.repeat(32);await f.send('clear');opts.profile=null;
+ assert.equal((await f.send('list')).jobs.length,4);
+ assert.deepEqual((await f.send('clear')).jobs.map(j=>j.id),[running.id,c.id,a.id]);
+ assert.deepEqual(f.requests,[releaseId]);
+ opts.hold=false;await f.send('cancel',{id:running.id});await f.waitFor('saved');
+ assert.deepEqual(f.requests,[releaseId,c.releaseId,a.releaseId])
 });
 test('rejects untrusted callers, paths and non-admin accounts',async t=>{
  const f=await fixture(t);

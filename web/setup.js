@@ -57,7 +57,7 @@ function advanceSetup(){
 }
 function signed(v){
  if(!v.AccessToken||!v.User||!v.User.Id)throw Error('Sign-in did not complete.');
- const account={origin:linkingLocal?jellyHost:host,token:v.AccessToken,user:v.User.Id,name:v.User.Name};
+ const account={origin:linkingLocal?jellyHost:host,token:v.AccessToken,user:v.User.Id,name:v.User.Name,avatar:v.User.PrimaryImageTag};
  if(linkingLocal){jelly=account;localStorage.jellySession=JSON.stringify(account)}
  else{auth=account;localStorage.session=JSON.stringify(account)}
  advanceSetup()

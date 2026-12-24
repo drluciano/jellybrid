@@ -223,7 +223,7 @@ function paintFavorite(button,x){
  const saved=savedFavorite(x);
  button.setAttribute('aria-pressed',String(saved));
  button.setAttribute('aria-label',saved?'Remove from Favorites':'Add to Favorites');
- button.innerHTML=heartIcon+(saved?'Saved':'Favorite')
+ button.innerHTML=button.classList.contains('heroHeart')?icon('favorites'):heartIcon+(saved?'Saved':'Favorite')
 }
 function favoriteControl(x){
  if(!['Movie','Series'].includes(x.Type))return;
@@ -232,8 +232,8 @@ function favoriteControl(x){
  title.before(wrap);wrap.appendChild(title);wrap.appendChild(button);
  paintFavorite(button,x)
 }
-async function toggleFavorite(){
- const item=current,button=$('#favorite'),user=primarySession();
+async function toggleFavorite(item=current,button=$('#favorite')){
+ const user=primarySession();
  if(!button||button.hasAttribute('aria-busy'))return;
  const save=!savedFavorite(item);
  button.setAttribute('aria-busy','true');
@@ -253,11 +253,26 @@ async function toggleFavorite(){
    }
   };
   update(item);for(const r of rows)r.items.forEach(update);
+  if(screen==='home'){
+   for(const card of document.querySelectorAll('.shelf .poster')){
+    const x=rows[card.closest('.shelf').dataset.row].items[card.dataset.n];
+    const heart=card.querySelector('.savedHeart');
+    if(!x)continue;
+    if(heart&&!savedFavorite(x))heart.remove();
+    if(!heart&&savedFavorite(x))card.querySelector('.cover').insertAdjacentHTML('beforeend','<i class="savedHeart" aria-label="Favorite">'+heartIcon+'</i>')
+   }
+   const hero=$('#hero');
+   if(hero&&$('.heroHeart')){
+    const [i,j]=hero.dataset.key.split(':');
+    paintFavorite($('.heroHeart'),rows[i].items[j])
+   }
+   return
+  }
   if(button.isConnected){
    if(statusBox.textContent.startsWith('Could not update Favorites.'))statusBox.hidden=true;
    paintFavorite(button,item)
   }
-  else if($('#favorite')&&current.Id===item.Id){update(current);paintFavorite($('#favorite'),current)}
+  else if($('#favorite')&&itemKey(current)===itemKey(item)){update(current);paintFavorite($('#favorite'),current)}
   else if($('#favoritesGrid'))favorites(favoriteRow.pos,favoriteRow.filter)
  }catch(err){if(button.isConnected)toast('Could not update Favorites. '+err.message)}
  finally{button.removeAttribute('aria-busy')}

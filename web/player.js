@@ -26,7 +26,7 @@ function playerView(x){
  '<div id="topline">'+control('leave','Back to details','back')+'<div id="now"><div class="eyebrow">'+escapeHTML(episode?x.SeriesName||'Episode':'Now playing')+'</div><h2>'+escapeHTML(caption(x))+'</h2></div><button id="advance" class="extra" data-player="advance" hidden aria-label="Next episode">'+icon('advance')+'</button><button class="extra" id="linkPlayer" data-player="linkPlayer" aria-label="Connect">'+icon('connect')+'</button></div>'+
  '<div id="transport">'+control('prev','Back 10 seconds','prev')+control('toggle','Play','play')+control('next','Forward 10 seconds','next')+'</div>'+
  '<div id="lower"><div id="timeline"><span id="elapsed">00:00</span><div id="seek" tabindex="0" role="slider" aria-label="Seek" aria-valuemin="0"><div id="seekline"><i id="buffered"></i><i id="played"></i><i id="previewFill"></i><i id="thumb"></i></div><div id="bubble" hidden></div></div><span id="duration">--:--</span></div>'+
- '<div id="bottomline"><div id="format"></div><span id="tips" hidden>←  → &nbsp; Adjust &nbsp; &nbsp; OK &nbsp; Jump here &nbsp; &nbsp; Back &nbsp; Cancel</span><div id="soundbuttons">'+control('sound','Choose audio','sound','Audio')+control('subs','Choose subtitles','subs','Subtitles')+(!onTV&&document.fullscreenEnabled?control('expand','Fullscreen','expand'):'')+'</div></div></div>'+
+ '<div id="bottomline"><div id="format"></div><span id="tips" hidden>←  → &nbsp; Adjust &nbsp; &nbsp; OK &nbsp; Jump here &nbsp; &nbsp; Back &nbsp; Cancel</span><div id="soundbuttons">'+control('sound','Choose audio','sound','Audio')+control('subs','Choose subtitles','subs','Subtitles')+fullscreenButton(true)+'</div></div></div>'+
  '<div id="picker" role="dialog" hidden></div></div><div id="episodePrompt" hidden></div><div id="spinner" class="activityRing" role="status" aria-label="Loading video" hidden></div></div>'
 }
 function durationOf(p){return Number.isFinite(p.video.duration)?p.video.duration:(p.source.RunTimeTicks||p.item.RunTimeTicks||0)/1e7}
@@ -340,10 +340,12 @@ function playerKey(p,k){
  if(p.preview!=null)return;
  const adv=$('#advance').hidden?'linkPlayer':'advance';
  const moves={leave:['leave','leave',adv,'toggle'],advance:['leave','advance','linkPlayer','toggle'],linkPlayer:[adv==='advance'?'advance':'leave','linkPlayer','linkPlayer','toggle'],prev:['prev','leave','toggle','seek'],toggle:['prev','leave','next','seek'],next:['toggle','leave','next','seek'],seek:['seek','toggle','seek','sound'],sound:['sound','seek','subs','sound'],subs:['sound','seek','subs','subs']};
+ if($('#expand')){moves.subs[2]='expand';moves.expand=['subs','seek','expand','expand']}
  if(k>=37&&k<=40)go(p,p.nav&&moves[active.id]?moves[active.id][k-37]:k===38?'toggle':'sound')
 }
 function wirePlayer(p){
  const v=p.video,seek=$('#seek'),root=$('#cinema');
+ if(!onTV)for(const event of ['webkitbeginfullscreen','webkitendfullscreen'])v.addEventListener(event,syncFullscreen);
  p.delays=new Map();p.cueCounts=new WeakMap();
  applyCaptionStyle(root,captionStyle());
  v.onseeked=v.onratechange=()=>renderCaptions(p);
@@ -370,7 +372,7 @@ function wirePlayer(p){
   if(b.id==='linkPlayer'){openConnect();return}
   if(b.id==='advance'){advanceEpisode(p,true);return}
   if(b.id==='expand'){
-   (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});return
+   toggleFullscreen();return
   }
   if(b.id==='leave'){stopPlayer();return}
   if(b.id==='prev'||b.id==='next'){preview(p,v.currentTime+(b.id==='prev'?-10:10));finishSeek(p,true);return}

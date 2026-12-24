@@ -67,7 +67,9 @@ function directory(root,parts){
 }
 function createWorker(options){
  const {roots,state,reserve=10*GiB}=options;
- const web=origin(options.web),remux=origin(options.remux),jellyfin=origin(options.jellyfin);
+ const webs=new Set(String(options.web||'').split(',').map(s=>s.trim()).filter(Boolean).map(origin));
+ const remux=origin(options.remux),jellyfin=origin(options.jellyfin);
+ requireValue(webs.size,'Missing Jellybrid origin.');
  requireValue(Number.isSafeInteger(reserve)&&reserve>=0,'Invalid disk reserve.');
  const registry=path.join(state,'queue.json');
  const sessions=new Map();
@@ -106,7 +108,7 @@ function createWorker(options){
   return text?JSON.parse(text):null
  }
  async function authorize(req){
-  requireValue(req.headers.origin===web&&req.headers['content-type']?.split(';')[0]==='application/json','Invalid client.',403);
+  requireValue(webs.has(req.headers.origin)&&req.headers['content-type']?.split(';')[0]==='application/json','Invalid client.',403);
   const jf=req.headers['x-jellyfin-token'],rm=req.headers['x-remux-token'];
   requireValue([jf,rm].every(t=>typeof t==='string'&&/^[A-Za-z0-9._~+=/-]{8,1024}$/.test(t)),'Connect both libraries first.',401);
   const user=await api(jellyfin,'/Users/Me',jf);
@@ -234,6 +236,19 @@ function createWorker(options){
    jobs.push(job);
    if(jobs.length>60)jobs.splice(jobs.findIndex(j=>!active(j)),1);
    sessions.set(job.id,{...session,item,controller:new AbortController()});save();void pump()
+  }else if(data?.action==='clear'){
+   // History only. Never touch a media file or an outstanding transfer.
+   for(let n=jobs.length-1;n>=0;n--){
+    if(own(jobs[n])&&['saved','failed','cancelled'].includes(jobs[n].status))jobs.splice(n,1)
+   }
+   save()
+  }else if(data?.action==='next'){
+   const job=requireValue(jobs.find(j=>own(j)&&j.id===data.id),'Download not found.',404);
+   requireValue(job.status==='queued','This download is no longer waiting.',409);
+   const first=jobs.findIndex(j=>j.status==='queued');
+   jobs.splice(jobs.indexOf(job),1);
+   jobs.splice(first,0,job);
+   save()
   }else if(data?.action==='cancel'||data?.action==='scan'){
    const job=requireValue(jobs.find(j=>own(j)&&j.id===data.id),'Download not found.',404);
    if(data.action==='scan'){
@@ -245,7 +260,11 @@ function createWorker(options){
    }
    save()
   }else requireValue(data?.action==='list','Invalid action.');
-  return {jobs:jobs.filter(own).reverse().map(({owner,...job})=>job)}
+  const visible=jobs.filter(own);
+  const running=visible.filter(j=>active(j)&&j.status!=='queued');
+  const waiting=visible.filter(j=>j.status==='queued');
+  const history=visible.filter(j=>!active(j)).reverse();
+  return {jobs:[...running,...waiting,...history].map(({owner,...job})=>job)}
  }
  const server=http.createServer(async(req,res)=>{
   if(req.method==='GET'&&req.url==='/health'){res.writeHead(200);res.end('ok');return}

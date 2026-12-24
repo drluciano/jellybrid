@@ -15,7 +15,7 @@ Dark is the default palette. Light and high contrast are design previews. Some f
 
 Use categorical colors for distinct groups, sequential colors for ordered amounts and diverging colors for values above and below a reference. Always include labels or shapes. Evaluate contrast in context before using data colors for text.
 
-Use Inter for design references, Segoe UI or the system stack for browsers, Arial for TV and a monospaced face for code. Each type entry contains size, line height, tracking and weight. Browser titles scale with the viewport. Wrap detail text. A truncated poster caption needs a complete title on the detail page.
+Use the locally bundled Inter variable font on TV, desktop and mobile, with Segoe UI and Arial as fallbacks. Use a monospaced face for code. Each type entry contains size, line height, tracking and weight. Browser titles scale with the viewport. Wrap detail text. A truncated poster caption needs a complete title on the detail page.
 
 | Width in CSS pixels | Portrait columns | Wide items per row | Browser gutter |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Use Inter for design references, Segoe UI or the system stack for browsers, Aria
 
 TV uses a separate viewport and a seven-column portrait grid. Check short landscape screens at 500 px high and below. Keep focus rings and bottom navigation clear of scrollable content.
 
-Use 4 px increments with a 2 px fine adjustment. Start with an 8 px icon gap, 12 px between cards, 16 px control padding and 24 px panel padding. Use 12 px control corners, 16 px panels and full pills for grouped navigation. Reserve shadows for raised layers. Dim artwork behind copy. Check solid scrims before adding blur on a TV.
+Use 4 px increments with a 2 px fine adjustment. Start with an 8 px icon gap, 12 px between cards, 16 px control padding and 24 px panel padding. Round controls by 4 px, cards by 8 px and panels by 12 px. Keep navigation icons on black and use mint to indicate selection. Reserve shadows for raised layers. Dim artwork behind copy. Check solid scrims before adding blur on a TV.
 
 The reference timings are 130 ms for focus, 190 ms for shelf changes and 260 ms for artwork. Keep progress text readable during transitions. Use a stable placeholder and text status for reduced motion.
 

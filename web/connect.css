@@ -1,14 +1,14 @@
-#connection{position:fixed;top:0;bottom:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#020915cc}
-#connection section{width:31rem;max-width:95%;max-height:94%;padding:1.6rem;background:linear-gradient(142deg,#162e3f,#0a1424 75%);border:1px solid #b3f6ff26;border-radius:1.4rem;overflow:auto;box-shadow:0 1rem 6rem #01081190}
+#connection{position:fixed;top:0;bottom:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#000000cc}
+#connection section{width:31rem;max-width:95%;max-height:94%;padding:1.6rem;background:linear-gradient(142deg,var(--jb-bg-panel),var(--jb-bg-panel) 75%);border:1px solid #b3f6ff26;border-radius:1.4rem;overflow:auto;box-shadow:0 1rem 6rem #00000090}
 #connection .connectTitle,#connection .joinRow,#connection .remoteRow,#connection .invite{display:flex;align-items:center}
 #connection .connectTitle{margin-bottom:1.2rem}
 .connectTitle h2{margin:0 auto 0 0;font-size:1.55rem}
-#connection svg{width:1.45rem;height:1.45rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;display:block;margin:auto}
+#connection svg{width:1.45rem;height:1.45rem;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;display:block;margin:auto}
 #connection .solid{fill:currentColor;stroke:none}
-#connection button{background:#23384b}
+#connection button{background:var(--jb-bg-raised)}
 #connection button.danger{background:#392534;color:#ffb8c6}
-#connection button.emphasis,#connection [data-cmd=ok],#connection button:hover,#connection button:focus{background:var(--mint);color:#071322}
-#connection button:focus,#connection input:focus{box-shadow:0 0 0 .14rem #071322,0 0 0 .25rem var(--mint)}
+#connection button.emphasis,#connection [data-cmd=ok],#connection button:hover,#connection button:focus{background:var(--mint);color:#000000}
+#connection button:focus,#connection input:focus{box-shadow:0 0 0 .14rem #000000,0 0 0 .25rem var(--mint)}
 #connection .connectTitle button{padding:.55rem;border-radius:50%;width:2.4rem;height:2.4rem;font-size:1.4rem;line-height:1}
 #connection [data-do=menu]{margin-right:.7rem}
 #connection section>button{display:block;margin-top:.8rem;width:100%;text-align:left;padding:1rem}
@@ -16,8 +16,8 @@
 #connection p,#connection label{font-size:.92rem;line-height:1.45;margin:.8rem 0;display:block;overflow-wrap:anywhere}
 #connection label{margin-top:1.4rem}
 #connection .joinRow input{min-width:0;flex:1;margin-right:.6rem}
-#connection input:focus{background:#edfafa;color:#061525}
-#connection input{background:#070f1e}
+#connection input:focus{background:var(--jb-text-main);color:#000000}
+#connection input{background:#000000}
 #connection .inviteLink{font-size:.86rem;width:100%;padding:.7rem;margin:.65rem 0;color:var(--mint)}
 #connection .invite strong{font-size:2.15rem;letter-spacing:.03em;display:block;margin:.4rem 0}
 #connection #qr{width:9rem;flex:none;margin-left:1rem;background:white;padding:.35rem;border-radius:.6rem}

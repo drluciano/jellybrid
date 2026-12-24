@@ -59,7 +59,9 @@ Choose **Both** and sign in with a Jellyfin administrator and a Remux account al
 
 Use **Account → Downloads** to see progress, speed and estimated time, cancel an unfinished job, or request a scan again. Closing the app leaves transfers running. The service handles one file at a time with up to eight active or waiting jobs. It reserves 10 GiB by default. A hidden partial file becomes visible to Jellyfin only when the transfer finishes. Movies go into title and year folders, episodes into series and season folders. A release suffix distinguishes versions. Existing files are never replaced. The worker requests a Jellyfin library scan after each save. If the library view is stale, use **Refresh libraries** once the scan finishes.
 
-The download endpoint requires the configured browser origin and both sign-ins. The worker holds session credentials in memory during a job and stores recent job status and title metadata in the `downloads_state` volume. Restarting the worker interrupts active and queued jobs. Select the release again to retry. Keep the stack on a trusted network or use HTTPS for all services.
+Choose **Download next** on a waiting item to move it to the front of the queue. The active transfer keeps running and the remaining items keep their order. **Clear finished** asks for confirmation, then removes saved, failed and cancelled entries from your profile's history. Files on disk and unfinished jobs stay in place.
+
+The download endpoint requires a configured browser origin and both sign-ins. The worker holds session credentials in memory during a job and stores recent job status and title metadata in the `downloads_state` volume. Restarting the worker interrupts active and queued jobs. Select the release again to retry. Keep the stack on a trusted network or use HTTPS for all services.
 
 ## Using the app
 
@@ -67,13 +69,15 @@ Search shows a grid of posters with the year, media type and source. Use the arr
 
 On a computer or phone, open your Jellybrid address in a browser and sign in. The desktop layout uses native scrolling, sideways swipes and shelf arrows. Phones use bottom navigation and a three-column grid. Browser playback can use the server's H.264/AAC HLS output through the locally hosted hls.js library. A server capable of converting the source is required for incompatible formats.
 
+Use **Enter fullscreen** in the browser navigation or player, then **Exit fullscreen** to return. On phones that only support fullscreen video, the control appears in the player and opens the native video view. The TV app omits these controls.
+
 On LG, each shelf has a View all button. Press Left at the first poster, then OK, or press the remote's yellow key (G on a keyboard) from a shelf. The grid shows seven posters per row. Press Up from its first row to select another library. Back returns to the shelf. Returning from a title preserves the selected poster.
 
-Use **Favorites** in the top bar for saved movies and shows. Press Up from Play, Resume or the season selector to reach the heart next to the title. OK toggles it on or off for the signed-in profile. The Favorites grid can show all saved titles, movies, or shows.
+Use **Favorites** in the navigation menu for saved movies and shows. Press Up from Play, Resume or the season selector to reach the heart next to the title. OK toggles it on or off for the signed-in profile. The Favorites grid can show all saved titles, movies, or shows.
 
 **Local file** opens in Jellyfin. A single file has no stream picker. When Jellyfin reports multiple versions, use the file selector. A playback error leaves the local item selected. Episodes marked **Streaming only** stay in the season list. Choose a Remux stream before playback. Availability depends on what each server lists and whether their episode numbering agrees.
 
-Use the directional pad to browse. Up from the first populated shelf opens the navigation bar. The upper-left Back button and the remote Back key return to the previous screen. On a series, Left and Right change seasons and Down enters the episode list.
+Use the directional pad to browse. Press Up from the first populated shelf for the highlighted title's actions, then Up again for navigation. Pressing Left from View all also reaches the side menu. The upper-left Back button and the remote Back key return to the previous screen. On a series, Left and Right change seasons and Down enters the episode list.
 
 Turn the Magic Remote wheel anywhere on Home to move between shelves. In a grid it moves by row. In a list or menu it moves between entries without activating them. Use the arrows or pointer to move across a shelf.
 
@@ -120,7 +124,7 @@ npm.cmd ci
 npm.cmd run vendor
 $env:JELLYBRID_ORIGIN = 'http://media.home.arpa:8099'
 npm.cmd run package
-ares-install.cmd -d my-tv dist/com.jellybrid.tv_0.1.1_all.ipk
+ares-install.cmd -d my-tv dist/com.jellybrid.tv_0.2.0_all.ipk
 ares-launch.cmd -d my-tv com.jellybrid.tv
 ```
 

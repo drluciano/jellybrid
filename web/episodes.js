@@ -53,7 +53,7 @@ async function locateEpisode(x){
  const found=list.find(y=>itemKey(y)===itemKey(x)||!x.disk&&y.remuxId===x.Id);
  if(found){const ctx=episodeContext.get(found);episodeContext.set(x,ctx);return ctx}
 }
-async function openCard(x){
+async function openCard(x,quick=false){
  const e=epoch;
  // A streaming resume position belongs to that release. Keep Local
  // available without replacing the stream the viewer is resuming.
@@ -70,7 +70,7 @@ async function openCard(x){
    else if(!progressOf(x).ticks)x=found
   }
  }
- detail(x)
+ return detail(x,undefined,undefined,0,false,quick)
 }
 async function nextEpisode(x){
  const c=await locateEpisode(x);

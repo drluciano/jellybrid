@@ -19,7 +19,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  let progress=false,stopped=0,checks=[],holdCheck,holdPlay,removals=[],noSources=false;
  const favorites=new Set();
  let failSave=false;
- let checkLibrary=false,fileUnavailable=false,download;
+ let checkLibrary=false,fileUnavailable=false,download,moreJobs=[];
  const release='2'.repeat(32);
  const localId='11111111111111111111111111111111',sourceRequests=[],network=[],localHearts=new Set();
  // Reproduce the ratio of a partial listing to full dialogue, without using
@@ -40,7 +40,11 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
     download={title:'Winter Tide (2026)',id:'job',quality:'2160p',status:'downloading',bytes:2e9,total:8e9,speed:50e6}
    }
    if(data.action==='cancel'){assert.equal(data.id,'job');download.status='cancelled';download.message='Download cancelled.'}
-   return r.fulfill({json:{jobs:download?[download]:[]}})
+   if(data.action==='clear'){download=null;moreJobs=moreJobs.filter(j=>j.status==='queued')}
+   if(data.action==='next'){
+    assert.equal(data.id,'last');moreJobs.reverse()
+   }
+   return r.fulfill({json:{jobs:[...download?[download]:[],...moreJobs]}})
   }
   if(url.origin==='http://test.local')return r.fulfill({path:'web/'+(path==='/'?'index.html':path.slice(1))});
   let json={};const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'*','Access-Control-Allow-Headers':'*'};
@@ -187,6 +191,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await p.screenshot({path:'dist/home-test.png'});
  await audit('02-home');
  assert(await p.locator('.brand img').evaluate(img=>img.src.endsWith('/jellybrid.svg')&&img.naturalWidth>0));
+ assert.equal(await p.locator('.fullPage').count(),0);
+ assert.equal(await p.evaluate(()=>playerView(rows[0].items[0]).includes('id="expand"')),false);
  assert(await p.evaluate(()=>document.querySelector('.caption').getBoundingClientRect().bottom<document.querySelector('#row1 h2').getBoundingClientRect().top));
  const key=k=>p.keyboard.press(k);
  const value=selector=>p.locator(selector).evaluate(el=>el.value);
@@ -457,6 +463,11 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await key('Escape');await p.waitForSelector('#audio');await key('Escape');await p.waitForSelector('.choice:focus');await key('Escape');await p.waitForSelector('.poster:focus');
  if(fs.existsSync('dist/clip.mp4')){
   await p.waitForSelector('#row0 .remaining');assert((await p.textContent('#row0 h2')).includes('Continue Watching'));
+  assert.deepEqual(await p.evaluate(()=>{
+   const custom={Type:'Episode',Name:'Prologue',SeriesName:'Community cut',Id:'custom'};
+   return [poster(custom,0,0).querySelector('.cardMeta').textContent,caption(custom),
+    caption({...custom,IndexNumber:2}),caption({...custom,ParentIndexNumber:0,IndexNumber:1})]
+  }),['Prologue','Prologue','E2  ·  Prologue','S0 E1  ·  Prologue']);
   assert.equal(await p.textContent('#row0 .remaining'),'1 min left');
   await key('Enter');await p.waitForSelector('[data-action=resume]:focus');
   await audit('09-resume');
@@ -583,6 +594,12 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await p.click('header [data-action=account]');await p.click('[data-action=downloads]');
  await p.waitForSelector('.downloadJob progress');await key('ArrowDown');await focused('[data-op=cancel]');await key('Enter');
  await focused('[data-list]');await key('ArrowDown');await key('Enter');await p.waitForSelector('.downloadJob.cancelled');
+ moreJobs=[{id:'waiting',title:'Oldest',status:'queued'},{id:'last',title:'Most recent',status:'queued'},{id:'err',status:'failed'}];
+ await p.click('[data-clear]');await focused('[data-list]');await key('ArrowDown');await key('Enter');
+ await p.waitForSelector('[data-op=next]');assert.equal(await p.locator('.downloadJob').count(),2);
+ await p.click('[data-op=next]');await p.waitForSelector('[data-job="waiting"][data-op="next"]');
+ assert.equal(await p.locator('.downloadJob strong').first().textContent(),'Most recent');
+ moreJobs=[];
  await key('Escape');await key('Escape');await p.waitForSelector('button#source');
  await p.click('[data-action="version:local"]');await p.waitForSelector('#source.diskFile');
  await p.click('[data-action="version:stream"]');await p.waitForSelector('button#source');
@@ -622,7 +639,12 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  console.log('PASS: guided setup, both servers, local-only mode, custom series, local favorite and direct playback');
  await p.click('header [data-action=home]');await p.waitForSelector('.poster:focus');
  await p.evaluate(()=>{rows[0].items=[];row=0;renderRows()});
- await focused('#row1 .poster');await key('ArrowUp');await focused('header [data-action=home]');
+ await focused('#row1 .poster');await key('ArrowUp');await focused('.heroAction');
+ await key('ArrowRight');await focused('.heroHeart');await key('ArrowRight');await focused('.heroInfo');
+ await key('ArrowUp');await focused('header [data-action=home]');
+ await key('ArrowDown');await focused('header [data-action=search]');
+ await key('ArrowDown');await focused('header [data-action=library]');
+ await key('ArrowRight');await focused('#row1 .poster');
  await p.click('header [data-action=account]');await p.click('[data-action=askLogout]');await p.click('[data-action=logout]');
  await p.waitForSelector('.setupModes');assert(await p.evaluate(()=>!localStorage.session&&!localStorage.jellySession&&!localStorage.libraryMode));
  network.length=0;await key('ArrowDown');await key('Enter');await p.getByText('Connect Jellyfin').waitFor();
