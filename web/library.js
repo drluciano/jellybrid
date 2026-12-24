@@ -285,8 +285,9 @@ function gridRow(){
 async function favorites(position=0,filter='Movie,Series'){
 
  const r=favoriteRow={favorites:true,filter,pos:0,items:[],total:0};
- const tabs=[['Movie,Series','All favorites'],['Movie','Movies'],['Series','Shows']];
- const e=reset('grid','<section class="collection" id="favoritesGrid"><div class="collectionBar">'+pageBack()+'<div id="tabs">'+tabs.map(([id,title])=>btn(title,'favorites:'+id,id===filter?'picked':'')).join('')+'</div></div><div id="gridCount"></div><div id="window"><div id="tiles">'+placeholders+'</div></div></section>','favorites');
+ const tabs=[['Movie,Series','All','favorites'],['Movie','Movies','movie'],['Series','Shows','show']];
+ const buttons=tabs.map(([id,label,symbol])=>collectionButton(label,'favorites:'+id,symbol,id===filter)).join('');
+ const e=collectionGrid('favorites','Favorites',buttons);
  focus($('#tabs .picked'));
  try{
   do{await load(r);if(epoch!==e)return}while(!r.complete&&r.items.length<=position);

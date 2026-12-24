@@ -188,8 +188,6 @@ body:not(.playing) #app button.danger.pointed{background:#ffc8c8;color:#31151c;b
 #favorite[aria-pressed=true] .heartIcon,.savedHeart .heartIcon{fill:currentColor}
 .usingCursor #favorite[aria-pressed=true],#favorite[aria-pressed=true]:not(:focus){color:#ffacc4;background:#341c30}
 .savedHeart{display:flex;align-items:center;justify-content:center;position:absolute;right:.42rem;top:.42rem;height:1.85rem;width:1.85rem;background:#000000ed;color:#ff96b6;border-radius:50%;font-size:.88rem}
-#favoritesGrid #tabs{justify-content:flex-start}
-#favoritesGrid #tabs button{margin-right:.5rem;font-size:1rem}
 #favoritesGrid #tiles p{margin-top:14vh;text-align:center}
 .choice.episode{display:flex;align-items:center;justify-content:space-between}
 .episode span{overflow:hidden;text-overflow:ellipsis}

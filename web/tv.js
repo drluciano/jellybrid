@@ -152,17 +152,48 @@ function poster(x,i,j){
   else img.onerror()
  }else img.src=image(x.Type==='Episode'&&x.SeriesId?{Id:x.SeriesId,disk:x.disk,ImageTags:{Primary:x.SeriesPrimaryImageTag}}:x,'Primary',360);return card
 }
+function shelfSymbol(r){
+ if(r.resume)return 'resume';
+ if(r.upNext)return 'advance';
+ if(r.name.startsWith('Trending'))return 'trending';
+ if(r.name.startsWith('New'))return 'recent';
+ return r.name.endsWith('Shows')?'show':'movie'
+}
+// Measure the actual labels, font and remaining space after the count.
+// Narrow layouts keep every shelf available from a single picker.
+function fitLibrary(){
+ const tabs=$('#libraryGrid #tabs');
+ if(!tabs)return;
+ const selected=tabs.querySelector('.picked'),hadFocus=tabs.contains(document.activeElement);
+ tabs.classList.remove('condensed');
+ if(tabs.scrollWidth>tabs.clientWidth+1){
+  tabs.classList.add('condensed');
+  selected.setAttribute('aria-haspopup','dialog');
+  selected.setAttribute('aria-label','Collection, '+rows[row].name);
+  selected.removeAttribute('aria-pressed');
+  if(hadFocus)focus(selected)
+ }else{
+  selected.removeAttribute('aria-haspopup');
+  selected.removeAttribute('aria-label');
+  selected.setAttribute('aria-pressed','true')
+ }
+}
+const librarySize=window.ResizeObserver?new ResizeObserver(fitLibrary):null;
+if(!librarySize)window.addEventListener('resize',fitLibrary);
 function grid(i){
  if(!rows[i])return;
  row=i;if(!wideRow(rows[i]))libraryName=rows[i].name;
- reset('grid','<section class="collection"><div class="collectionBar">'+pageBack()+'<div id="tabs">'+rows.map((r,n)=>btn(r.name,'grid:'+n,n===i?'picked':'')).join('')+'</div></div><div id="gridCount"></div><div id="window"><div id="tiles"></div></div></section>','library');
- renderGrid()
+ const buttons=rows.map((r,n)=>collectionButton(r.name,'grid:'+n,shelfSymbol(r),n===i)).join('');
+ collectionGrid('library','Library',buttons,'');
+ renderGrid();
+ fitLibrary();
+ if(librarySize)librarySize.observe($('#tabs'))
 }
 function renderGrid(background=false){
  if(!onTV)return webGrid(background);
  const r=gridRow(),tiles=$('#tiles');if(!tiles)return;
  const tab=$('#tabs .picked');
- if(!r.items.length){tiles.innerHTML=r.complete?(r.favorites?'<p>Choose the heart on a movie or show to save it here.</p>':'<p>No titles in this library.</p>'):placeholders;focus(tab);return}
+ if(!r.items.length){$('#gridCount').textContent=r.complete?'0 titles':'';tiles.innerHTML=r.complete?(r.favorites?'<p>Choose the heart on a movie or show to save it here.</p>':'<p>No titles in this library.</p>'):placeholders;focus(tab);return}
  if(tiles.querySelector('.ghosts'))tiles.innerHTML='';
  const cols=columns(),pitch=compactTV?10.98:12.55,rowHeight=compactTV?33.25:37.5;
  const start=Math.max(0,Math.min(Math.floor(r.pos/cols),Math.ceil(r.items.length/cols)-2));
@@ -683,7 +714,7 @@ function focusTrack(button){
  focus(button);button.scrollIntoView({block:'nearest'})
 }
 function trackDialogKey(k,el){
- if($('#trackDialog.discoverMenu')){discoverMenuKey(k,el);return}
+ if($('#trackDialog.discoverMenu')){collectionMenuKey(k,el);return}
  if($('#trackDialog.downloads')){downloadsKey(k,el);return}
  if([461,27,8,37].includes(k))$('#trackDialog [data-close]').click();
  else if(k===13)el.click();
@@ -832,7 +863,12 @@ function action(a){
  case 'askLogout':account(true);break;case 'cancelLogout':back();break;
  case 'pick':openTrackMenu(i);break;
  case 'logout':signout();break;case 'back':back();break;
- case 'grid':if(screen!=='grid')remember();grid(Number(i));break;
+ case 'grid':{
+  const control=$('#libraryGrid #tabs.condensed .picked');
+  if(control)collectionMenu('shelf',control,'Collection',row,()=>rows.map((r,n)=>[n,r.name]),grid);
+  else{if(screen!=='grid')remember();grid(Number(i))}
+  break
+ }
  case 'card':row=Number(i);rows[row].pos=Number(j);remember();openCard(rows[row].items[j]);break;
  case 'item':remember(Number(i));detail(choices[i]);break;
  case 'retry':detail(current,$('#season')&&$('#season').value);break;
@@ -1033,10 +1069,13 @@ document.addEventListener('keydown',e=>{
  if(k<37||k>40)return;e.preventDefault();
  if(el.closest('header')){headerKey(k,el);return}
  if(el.classList.contains('pageBack')){
-  if(k===37||k===38)focusSection();else focusContent();return
+  if(k===37||k===38)focusSection();
+  else if(screen==='grid')focus($('#tabs .picked'));
+  else focusContent();
+  return
  }
  if(k===37&&verticalNav()&&(el.matches('.primaryPlay,#favorite,#account button,.choice:not(.poster)')||
-  el.closest('#tabs')&&!el.previousElementSibling||el.closest('#tiles')&&gridRow().pos%columns()===0)){focusSection();return}
+  el.closest('#tabs')&&(!el.previousElementSibling||el.closest('#tabs.condensed'))||el.closest('#tiles')&&gridRow().pos%columns()===0)){focusSection();return}
  if(screen==='page'){pageKey(k,el);return}
  if(screen==='setup'){if(changingSetup&&k===37){focusSection();return}focus([37,38].includes(k)?el.previousElementSibling:el.nextElementSibling);return}
  if(screen==='login'){
@@ -1054,6 +1093,7 @@ document.addEventListener('keydown',e=>{
   if(el.closest('#tabs')){
    if(k===40){if(r.discover){if(r.items.length)renderGrid()}else if(el.classList.contains('picked'))renderGrid();else el.click()}
    else if(k===38)focus($('.pageBack'));
+   else if(el.closest('#tabs.condensed')){if(k===39)el.click()}
    else focus(k===37?el.previousElementSibling:el.nextElementSibling);
   }else if(k===38&&r.pos<columns())focus($('#tabs .picked'));
   else if(k===38||k===40)stepGrid(k===38?-1:1);

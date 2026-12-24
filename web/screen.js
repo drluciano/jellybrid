@@ -83,12 +83,13 @@ function webGrid(background){
  const r=gridRow(),tiles=$('#tiles'),viewport=$('#window');
  if(!r||!tiles)return;
  if(!r.items.length){
+  $('#gridCount').textContent=r.complete?'0 titles':'';
   tiles.innerHTML=r.complete?'<p>'+(r.favorites?'Save a movie or show with the heart on its title page.':'No titles in this library.')+'</p>':placeholders;
   focus($('#tabs .picked'));return
  }
  if(!tiles.firstChild||!tiles.firstChild.matches('.poster'))tiles.innerHTML='';
  addCards(r,r.favorites?-1:row,tiles,true);
- $('#gridCount').textContent=discoverCount(r)+' titles';
+ $('#gridCount').textContent=discoverCount(r)+(r.total===1&&!r.capped?' title':' titles');
  viewport.onscroll=()=>{
   if(viewport.scrollTop+viewport.clientHeight>viewport.scrollHeight-viewport.clientHeight)pageMore(r,tiles,renderGrid)
  };

@@ -4,6 +4,65 @@
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const verticalNav=()=>innerWidth>=1101;
 const pageBack=()=>'<button class="pageBack" data-action="back">'+icon('back')+'Back</button>';
+// All poster grids share the same two rows and count placement.
+Object.assign(symbols,{
+ movie:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+ show:'<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/>',
+ resume:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ trending:'<path d="m3 17 6-6 4 4 8-9m-6 0h6v6"/>',
+ recent:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h3"/>'
+});
+function collectionButton(label,action,symbol,picked,prompt=''){
+ const dialog=prompt?' aria-haspopup="dialog" aria-label="'+escapeHTML(prompt+', '+label)+'"':'';
+ return '<button class="'+(picked?'picked':'')+'" data-action="'+escapeHTML(action)+'"'+dialog+'>'+
+  icon(symbol)+'<span>'+escapeHTML(label)+'</span></button>'
+}
+function collectionGrid(section,title,buttons,content=placeholders){
+ return reset('grid','<section class="collection" id="'+section+'Grid" aria-labelledby="gridTitle">'+pageBack()+
+  '<div class="collectionBar"><h1 id="gridTitle">'+escapeHTML(title)+'</h1>'+
+  '<div id="tabs">'+buttons+'</div><div id="gridCount" role="status"></div></div>'+
+  '<div id="window"><div id="tiles">'+content+'</div></div></section>',section)
+}
+async function collectionMenu(key,control,heading,selected,choices,select){
+ const overlay=document.createElement('div');
+ overlay.id='trackDialog';overlay.className='discoverMenu '+key;
+ overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="trackHeading"><div class="streamHeading"><h2 id="trackHeading">'+escapeHTML(heading)+'</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div class="trackList">'+activity('Loading options')+'</div></section>';
+ presentLayer(overlay);focus(overlay.querySelector('[data-close]'));
+ let options=[];
+ overlay.onclick=e=>{
+  e.stopPropagation();
+  const b=e.target.closest('button');
+  if(!b&&e.target!==overlay)return;
+  clearPointer();dismissLayer(overlay);
+  if(b&&b.dataset.index!=null){
+   const value=options[Number(b.dataset.index)][0];
+   if(value!==selected||!gridRow().items.length){select(value);return}
+  }
+  focus(control.isConnected?control:$('#tabs .picked'))
+ };
+ const list=overlay.querySelector('.trackList');
+ try{
+  options=await choices();
+  if(!overlay.isConnected)return;
+  list.innerHTML=options.map(([value,label],i)=>'<button data-index="'+i+'" aria-pressed="'+(selected===value)+'">'+
+   escapeHTML(label)+(selected===value?icon('check'):'')+'</button>').join('');
+  focusTrack(list.querySelector('[aria-pressed=true]')||list.firstElementChild)
+ }catch(_){
+  list.textContent='Options are unavailable. Close and try again.'
+ }
+}
+function collectionMenuKey(k,el){
+ const panel=$('#trackDialog'),close=panel.querySelector('[data-close]'),list=panel.querySelector('.trackList');
+ if([461,27,8].includes(k)){close.click();return}
+ if(k===13){el.click();return}
+ const index=Number(el.dataset.index),cols=getComputedStyle(list).gridTemplateColumns.split(' ').length;
+ if(el===close){if(k===40)focusTrack(list.querySelector('[aria-pressed=true]')||list.firstElementChild);return}
+ if(k===38)focusTrack(list.children[index-cols]||close);
+ if(k===40)focusTrack(list.children[Math.min(index+cols,list.children.length-1)]);
+ if(k===37&&index%cols)focusTrack(el.previousElementSibling);
+ if(k===39&&index%cols<cols-1)focusTrack(el.nextElementSibling)
+}
+
 let section='home',returning=false,libraryName='';
 let motion,shellProfile;
 function cancelMotion(){
@@ -38,6 +97,7 @@ function createShell(){
  paintLinks()
 }
 function reset(mode,html,destination,artItem=null){
+ if(librarySize)librarySize.disconnect();
  const insideSetup=changingSetup&&['setup','login'].includes(mode);
  const previous=screen,isBrowse=insideSetup||['home','grid','page'].includes(mode);
  if(insideSetup)destination='account';
@@ -73,7 +133,7 @@ function reset(mode,html,destination,artItem=null){
   if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  }
  pane.innerHTML=html;app.scrollTop=0;
- for(const tab of pane.querySelectorAll('#tabs button'))tab.setAttribute('aria-pressed',tab.classList.contains('picked'));
+ for(const tab of pane.querySelectorAll('#tabs button:not([aria-haspopup])'))tab.setAttribute('aria-pressed',tab.classList.contains('picked'));
  const filter=pane.querySelector('#tabs .picked');
  if(filter){
   filter.scrollIntoView({block:'nearest',inline:'nearest'})

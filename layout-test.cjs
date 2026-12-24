@@ -57,6 +57,59 @@ async function checkCloseButton(p,selector){
  await button.click();
  await button.waitFor({state:'hidden'})
 }
+async function checkCollectionHeaders(p,name){
+ let reference;
+ for(const title of ['Discover','Library','Favorites']){
+  const id=title.toLowerCase();
+  await p.click('header [data-action='+id+']');
+  await p.waitForSelector('#'+id+'Grid .poster');
+  await check(p,id+'-header-'+name,['.pageBack','#gridTitle','#tabs','#gridCount','#tiles .poster']);
+  const measure=await p.evaluate(()=>{
+   const get=s=>document.querySelector(s),box=s=>get(s).getBoundingClientRect();
+   const back=box('.pageBack'),title=box('#gridTitle'),tabs=box('#tabs'),count=box('#gridCount');
+   const visible=Array.from(get('#tabs').children).filter(el=>el.offsetWidth);
+   const content=box('#tiles .poster');
+   return {
+    title:get('#gridTitle').textContent,
+    aligned:Math.abs(title.left-content.left)<1&&Math.abs(count.top+count.height/2-title.top-title.height/2)<1,
+    separated:back.bottom<=Math.min(title.top,tabs.top)&&content.top>tabs.bottom&&title.right<count.left&&
+     (tabs.right<=count.left||tabs.top>=count.bottom),
+    fits:visible.every(b=>b.getBoundingClientRect().height>=43&&b.querySelector('span').scrollWidth<=b.querySelector('span').clientWidth+1),
+    geometry:[back.x,back.y,back.height,title.left,title.top,title.height,count.right,tabs.top,content.top].map(Math.round)
+   }
+  });
+  assert.equal(measure.title,title);
+  assert(measure.aligned&&measure.separated&&measure.fits,name+' '+title+' '+JSON.stringify(measure));
+  if(reference)assert.deepEqual(measure.geometry,reference,name+' '+title+' should match Discover');
+  else reference=measure.geometry;
+  await p.focus('#tabs .picked');
+  await p.keyboard.press('ArrowUp');await p.waitForSelector('.pageBack:focus');
+  await p.keyboard.press('ArrowDown');await p.waitForSelector('#tabs .picked:focus');
+  if(id==='library'&&await p.locator('#tabs.condensed').count()){
+   await p.click('#tabs .picked');
+   await p.waitForSelector('.discoverMenu.shelf [aria-pressed=true]:focus');
+   assert.equal(await p.locator('.discoverMenu.shelf .trackList button').count(),await p.locator('#tabs button').count());
+   await p.keyboard.press('Escape');await p.waitForSelector('#tabs .picked:focus');
+   await p.keyboard.press('Enter');await p.waitForSelector('.discoverMenu.shelf .trackList');
+   const other=p.locator('.discoverMenu.shelf .trackList button[aria-pressed=false]').last();
+   const label=await other.textContent();
+   await other.click();
+   await p.waitForSelector('#libraryGrid .poster:focus');
+   assert.equal(await p.textContent('#tabs .picked'),label)
+  }
+ }
+ await p.click('header [data-action=connect]');
+ await check(p,'connect-header-'+name,['.connectTitle','#connection section'],['#connection section']);
+ await p.click('#connection [data-mode=party]');
+ assert(await p.evaluate(()=>{
+  const box=s=>document.querySelector(s).getBoundingClientRect();
+  const back=box('#connection [data-do=menu]'),heading=box('#connectHeading');
+  return back.bottom<=heading.top&&Math.abs(heading.left-box('#connection [data-do=menu] svg').left)<1&&
+   getComputedStyle(document.querySelector('#connectHeading')).textAlign==='left'
+ }));
+ await p.click('#connection [data-do=menu]');
+ await checkCloseButton(p,'#connection [data-do=close]')
+}
 async function check(p,name,selectors,center=[]){
  await p.waitForTimeout(360);
  const errors=await p.evaluate(({selectors,center})=>{
@@ -146,7 +199,7 @@ async function check(p,name,selectors,center=[]){
   const railBox=await rail.boundingBox();
   assert(railBox.x<1&&railBox.height>railBox.width);
   await tv.keyboard.press('g');await tv.waitForSelector('#tiles .poster');
-  await check(tv,'07-grid',['#tabs','#tabs button:last-child','#tiles .poster']);
+  await check(tv,'07-grid',['#tabs','#tabs .picked','#tiles .poster']);
   assert(await rail.evaluate(el=>el===document.querySelector('header nav')&&el.children.length===6));
   assert.deepEqual(await rail.boundingBox(),railBox);
   await tv.evaluate(()=>openConnect('party'));
@@ -199,7 +252,12 @@ async function check(p,name,selectors,center=[]){
     const other=next.getBoundingClientRect();
     return rect.bottom<=other.top+1||rect.right<=other.left+1
    })),name+' Discover controls should be separate touch targets')
+   await checkCollectionHeaders(page,name)
   }
+  for(const [name,width,height] of [['tablet',844,700],['desktop',1620,1180]]){
+   await p.setViewportSize({width,height});await checkCollectionHeaders(p,name)
+  }
+  console.log('PASS shared grid headers, collection picker and Connect on TV, C1, phone, tablet and desktop');
   console.log(JSON.stringify(issues));if(!process.env.BASELINE)assert.deepEqual(issues,[])
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

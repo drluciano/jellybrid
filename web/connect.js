@@ -35,7 +35,7 @@ function openConnect(mode,code){
  if(!panel){
   returnFocus=document.activeElement;clearPointer();
   panel=document.createElement('div');panel.id='connection';
-  panel.innerHTML='<section role="dialog" aria-modal="true" aria-label="Connect"></section>';
+  panel.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="connectHeading"></section>';
   document.body.appendChild(panel);app.setAttribute('inert','');
   panel.onclick=event=>{
    if(event.target===panel)return closeConnect();
@@ -101,7 +101,9 @@ function openConnect(mode,code){
   }
   body+=button(link.owner?(mode==='party'?'End party':'Stop pairing'):'Disconnect','end',mode,'class="danger"')
  }
- section.innerHTML='<div class="connectTitle">'+(mode?button(icon('back'),'menu','','aria-label="Connect menu"'):'')+'<h2>'+heading+'</h2>'+button(icon('close'),'close','','aria-label="Close"')+'</div>'+body;
+ section.innerHTML=(mode?button(icon('back')+'Back','menu','','aria-label="Back to Connect"'):'')+
+  '<div class="connectTitle"><h2 id="connectHeading">'+heading+'</h2>'+button(icon('close'),'close','','aria-label="Close"')+'</div>'+body;
+ section.scrollTop=0;
  if($('#remoteSeek'))$('#remoteSeek').onchange=e=>sendLink(link,{type:'control',action:'seek',time:Number(e.target.value)});
  if(link)refreshPanel(link);
  focus(code?$('[data-do=join]'):section.querySelector('.emphasis,[data-do=view],[data-cmd=ok]')||section.querySelector('[data-do=close]'))

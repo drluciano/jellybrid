@@ -1,11 +1,11 @@
 'use strict';
 
 symbols.discover='<circle cx="12" cy="12" r="9.5"/><path d="M16.8 7.2 14 14l-6.8 2.8L10 10z"/>';
-const filterIcons={
- kind:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+Object.assign(symbols,{
+ kind:symbols.movie,
  genre:'<path d="M3 4h9l9 9-8 8-10-10z"/><circle cx="8" cy="9" r="1"/>',
  sort:'<path d="M4 6h16M4 12h11M4 18h6"/>'
-};
+});
 const discoverFields={kind:'Type',genre:'Genre',sort:'Sort by'};
 function discoverTypes(){
  const choices=[];
@@ -128,15 +128,11 @@ function discoverOption(r,key){
  return r.genre||'All genres'
 }
 async function discover(r=discoveryRow(),restore=false){
- const buttons=Object.keys(discoverFields).map(key=>{
-  const val=escapeHTML(discoverOption(r,key));
-  return '<button class="'+(r.active===key?'picked':'')+'" data-action="filter:'+key+'" aria-haspopup="dialog" aria-label="'+discoverFields[key]+', '+val+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+filterIcons[key]+'</svg><span>'+val+'</span></button>'
- }).join('');
- const e=reset('grid','<section id="discoverGrid" class="collection" aria-label="Discover">'+pageBack()+
-  '<div class="collectionBar"><h1>Discover</h1><div id="tabs">'+buttons+'</div><div id="gridCount" role="status"></div></div>'+
-  '<div id="window"><div id="tiles">'+placeholders+'</div></div></section>','discover');
+ const buttons=Object.keys(discoverFields).map(key=>
+  collectionButton(discoverOption(r,key),'filter:'+key,key,r.active===key,discoverFields[key])
+ ).join('');
+ const e=collectionGrid('discover','Discover',buttons);
  $('#discoverGrid').catalog=r;
- for(const b of document.querySelectorAll('#tabs button'))b.removeAttribute('aria-pressed');
  const control=$('#tabs .picked');
  focus(control);
  try{
@@ -204,54 +200,19 @@ async function discoverGenres(r){
  if(!r.live)r.genres=await genreQueries(r);
  return [['','All genres'],...Array.from(r.genres.keys()).sort((a,b)=>a.localeCompare(b)).map(name=>[name,name])]
 }
-async function discoverMenu(key){
+function discoverMenu(key){
  const r=gridRow(),control=$('[data-action="filter:'+key+'"]');
- const overlay=document.createElement('div');
- overlay.id='trackDialog';overlay.className='discoverMenu '+key;
- overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="trackHeading"><div class="streamHeading"><h2 id="trackHeading">'+discoverFields[key]+'</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div class="trackList">'+activity('Loading genres')+'</div></section>';
- presentLayer(overlay);focus(overlay.querySelector('[data-close]'));
- let options=[];
- overlay.onclick=e=>{
-  e.stopPropagation();
-  const b=e.target.closest('button');
-  if(!b&&e.target!==overlay)return;
-  clearPointer();dismissLayer(overlay);
-  if(b&&b.dataset.index!=null){
-   const value=options[Number(b.dataset.index)][0];
-   if(value!==r[key]||!r.items.length){
-    const next=discoveryRow({...r,[key]:value},key);
-    if(next.local!==r.local)next.genre='';
-    else if(r.live&&liveDiscover(next)){
-     next.genre=relatedGenre(next.genre,new Set(r.types[next.kind]))
-    }else if(next.kind===r.kind&&!r.live&&!liveDiscover(next))next.genres=r.genres;
-    else if(liveDiscover(next)&&next.genre){
-     const group=genreGroups.find(g=>g.includes(next.genre));
-     if(group)next.genre=next.kind==='Series'?group[0]:group[0]==='War & Politics'?'War':next.genre
-    }
-    discover(next);return
-   }
+ const choices=()=>key==='kind'?discoverTypes():key==='sort'?discoverSorts(r.local):discoverGenres(r);
+ collectionMenu(key,control,discoverFields[key],r[key],choices,value=>{
+  const next=discoveryRow({...r,[key]:value},key);
+  if(next.local!==r.local)next.genre='';
+  else if(r.live&&liveDiscover(next)){
+   next.genre=relatedGenre(next.genre,new Set(r.types[next.kind]))
+  }else if(next.kind===r.kind&&!r.live&&!liveDiscover(next))next.genres=r.genres;
+  else if(liveDiscover(next)&&next.genre){
+   const group=genreGroups.find(g=>g.includes(next.genre));
+   if(group)next.genre=next.kind==='Series'?group[0]:group[0]==='War & Politics'?'War':next.genre
   }
-  focus(control)
- };
- const list=overlay.querySelector('.trackList');
- try{
-  options=key==='kind'?discoverTypes():key==='sort'?discoverSorts(r.local):await discoverGenres(r);
-  if(!overlay.isConnected)return;
-  list.innerHTML=options.map(([value,label],i)=>'<button data-index="'+i+'" aria-pressed="'+(r[key]===value)+'">'+
-   escapeHTML(label)+(r[key]===value?icon('check'):'')+'</button>').join('');
-  focusTrack(list.querySelector('[aria-pressed=true]')||list.firstElementChild)
- }catch(_){
-  list.textContent='Genres are unavailable. Close and try again.'
- }
-}
-function discoverMenuKey(k,el){
- const panel=$('#trackDialog'),close=panel.querySelector('[data-close]'),list=panel.querySelector('.trackList');
- if([461,27,8].includes(k)){close.click();return}
- if(k===13){el.click();return}
- const index=Number(el.dataset.index),cols=getComputedStyle(list).gridTemplateColumns.split(' ').length;
- if(el===close){if(k===40)focusTrack(list.querySelector('[aria-pressed=true]')||list.firstElementChild);return}
- if(k===38)focusTrack(list.children[index-cols]||close);
- if(k===40)focusTrack(list.children[Math.min(index+cols,list.children.length-1)]);
- if(k===37&&index%cols)focusTrack(el.previousElementSibling);
- if(k===39&&index%cols<cols-1)focusTrack(el.nextElementSibling)
+  discover(next)
+ })
 }

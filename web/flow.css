@@ -1,17 +1,15 @@
 /* Stable browsing frame. Only #surface participates in page transitions. */
 #surface{height:100%;isolation:isolate}
 .webHome #surface{height:auto;min-height:100%}
-#surface .pageBack{display:inline-flex;align-items:center;justify-content:center;gap:.42rem;flex:none;padding:.36rem .58rem;
+#surface .pageBack,#connection section>button[data-do=menu]{width:auto;text-align:left;display:inline-flex;align-items:center;justify-content:center;gap:.42rem;flex:none;padding:.36rem .58rem;
  color:#d0d3d5;background:transparent;min-height:2.15rem;font-size:.9rem;margin:0 .8rem 0 -.58rem}
 #surface .page>.pageBack{margin-bottom:.7rem}
-#surface .pageBack svg{margin:0;width:1.16em;height:1.16em;stroke-width:1.55}
+#surface .pageBack svg,#connection [data-do=menu] svg{margin:0;width:1.16em;height:1.16em;stroke-width:1.55}
+#connection section>button[data-do=menu]:hover,#connection section>button[data-do=menu]:focus,
 #surface .pageBack.pointed,body:not(.usingCursor) #surface .pageBack:focus{color:var(--mint);background:var(--jb-bg-selected)}
 .web #surface .pageBack{min-height:44px;min-width:44px}
 #surface .collectionBar{display:flex;align-items:center;flex:none;min-width:0}
 #surface #tabs{min-width:0;flex:1;gap:.3rem;justify-content:flex-start;scroll-padding-inline:.4rem}
-#surface #tabs button{border-radius:var(--jb-action-radius)}
-#surface #tabs button.picked{background:var(--jb-bg-selected);color:var(--mint)}
-body:not(.usingCursor) #surface #tabs button:focus,#surface #tabs button.pointed{color:white;box-shadow:inset 0 0 0 2px var(--mint)}
 #surface .page h1{margin-top:0}
 #surface #account{max-width:100%;width:32rem;margin-top:1.4rem}
 #account .groupLabel{margin:1.2rem 0 .35rem;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
@@ -30,8 +28,6 @@ body:not(.usingCursor) #surface #tabs button:focus,#surface #tabs button.pointed
 #app #surface .titleLine #favorite svg{margin-right:.45rem}
 @media(max-width:700px){
  .web #app #surface .titleLine #favorite svg{margin:0}
- .web #app #surface #tabs button{font-size:.875rem;padding:.65rem .7rem;min-height:44px}
- .web #app #surface #tabs{padding-inline:0}
 }
 #app .episodeStatus{font-size:.88rem}
 #app .episode .episodeStatus{white-space:nowrap}
@@ -75,8 +71,6 @@ body:not(.usingCursor) #surface #tabs button:focus,#surface #tabs button.pointed
  .web #app #surface .page{padding-top:calc(var(--head) + .2rem)}
  .web #app #surface .pageBack{margin-right:.2rem;min-height:44px}
  .web #app #surface .page>.pageBack{margin-bottom:.25rem}
- .web #app #surface .collectionBar .pageBack{font-size:0;margin-left:0}
- .web #app #surface .collectionBar .pageBack svg{width:20px;height:20px}
  .web #app #surface .titleLine h1{font-size:clamp(1.35rem,5.8vw,2rem)}
  .web #app #surface .titleLine h1.shortTitle{letter-spacing:.18em}
  .web #app #surface .page .titleLine{gap:.4rem}
@@ -195,31 +189,49 @@ html.compactTV{font-size:1.2vw}
 .compactTV #app #shelves .wide .caption{font-size:1.15vw}
 .compactTV #app #shelves .wide .cardMeta{font-size:1vw}
 
-/* Discover keeps the shared poster grid, scroll surface and navigation. */
-#discoverGrid>.pageBack{align-self:flex-start}
-#discoverGrid .collectionBar{gap:.65rem;margin:.25rem 0 .55rem}
-#discoverGrid .collectionBar h1{margin:0 1rem 0 0;font-size:1.7rem;line-height:1.25;font-weight:450;letter-spacing:-.04em}
-#discoverGrid #gridCount{margin:0 0 0 auto;white-space:nowrap;font-size:.84rem;font-variant-numeric:tabular-nums}
-.tv #app #surface #discoverGrid #window{height:calc(100% - 88px - .8rem)}
-#app #discoverGrid #tabs{gap:.25rem;flex:1;padding:0}
-#app #discoverGrid #tabs button{
+/* Shared Library, Favorites and Discover headers. */
+.collection>.pageBack{align-self:flex-start}
+.collection .collectionBar{gap:.65rem;margin:.25rem 0 .55rem}
+.collection .collectionBar h1{margin:0 1rem 0 0;font-size:1.7rem;line-height:1.25;font-weight:450;letter-spacing:-.04em}
+.collection #gridCount{margin:0 0 0 auto;white-space:nowrap;font-size:.84rem;font-variant-numeric:tabular-nums}
+.tv #app #surface .collection #window{height:calc(100% - 88px - .8rem)}
+#app .collection #tabs{gap:.25rem;flex:1;padding:0}
+#app .collection #tabs button{
  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:.5rem .85rem;
  border:0;border-radius:.55rem;background:transparent;color:#ccc;font-weight:400;line-height:1.25
 }
-#app #discoverGrid #tabs button span{overflow:hidden;text-overflow:ellipsis}
-#discoverGrid #tabs svg{width:1.12em;height:1.12em;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;flex:none;margin:0 .5em 0 0}
-#app #discoverGrid #tabs button.picked{color:var(--mint)}
-#app #discoverGrid #tabs button.pointed,body:not(.usingCursor) #app #discoverGrid #tabs button:focus{
+#app .collection #tabs button span{overflow:hidden;text-overflow:ellipsis}
+.collection #tabs svg{width:1.12em;height:1.12em;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;flex:none;margin:0 .5em 0 0}
+#app .collection #tabs button.picked{color:var(--mint)}
+#app .collection #tabs button.pointed,body:not(.usingCursor) #app .collection #tabs button:focus{
  background:var(--jb-bg-selected);box-shadow:inset 0 0 0 1px var(--mint);color:var(--mint)
 }
-#app #trackDialog.discoverMenu{align-items:center;justify-content:center;background:#000b;padding:4vh 4vw}
+#app #libraryGrid #tabs.condensed button:not(.picked){display:none}
+#app #libraryGrid #tabs.condensed button.picked{max-width:100%}
+#app #libraryGrid #tabs.condensed .picked:after{content:"";width:.4em;height:.4em;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);margin:-.22em .15em 0 .75em}
+#app #trackDialog.discoverMenu,#connection{align-items:center;justify-content:center;background:#000b;padding:4vh 4vw}
 #app #trackDialog.discoverMenu section{
  display:flex;flex-direction:column;width:22rem;max-width:100%;height:auto;max-height:100%;padding:1rem;
- background:#101112;border:1px solid #ffffff20;border-radius:1.05rem;box-shadow:0 1.2rem 5rem #0009;animation:none
+ animation:none
 }
+#app #trackDialog.discoverMenu section,body #connection section{
+ background:#101112;border:1px solid #ffffff20;border-radius:1.05rem;box-shadow:0 1.2rem 5rem #0009
+}
+body #connection section{padding:1rem;max-width:100%;max-height:100%;width:28rem}
+#connection section>button[data-do=menu]{min-height:44px;margin:-.25rem 0 .25rem -.58rem;border-radius:.55rem}
+#connection section>button[data-do=view]{margin:.2rem 0 0;padding:.8rem .75rem;background:transparent;color:#eee;font-size:.95rem;font-weight:400;border-radius:.58rem;line-height:1.25}
+#connection section>button[data-do=view] small{color:var(--soft);font-size:.84rem;line-height:1.3;opacity:1}
+#connection section>button[data-do=view]:hover,#connection section>button[data-do=view]:focus,
+#connection section>button[data-do=menu]:focus{box-shadow:inset 0 0 0 1px var(--mint);background:var(--jb-bg-selected);color:var(--mint)}
+#connection[data-mode=""] section>p{margin:0 .75rem .8rem;color:var(--soft);font-size:.89rem}
+#connection .connectTitle button{width:44px;height:44px}
+#connection .connectTitle button:focus,#connection .connectTitle button:hover{background:var(--jb-bg-selected);color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
+#connection .connectTitle button svg{margin:0}
+#connection:not([data-mode=""]) .connectTitle{margin-left:0;margin-right:0}
+
 #app #trackDialog.discoverMenu.genre section{width:46rem}
-#app #trackDialog.discoverMenu .streamHeading{margin:0 .3rem .65rem .75rem;flex:none}
-#app #trackDialog.discoverMenu h2{font-size:1.25rem;font-weight:450;letter-spacing:-.025em}
+#app #trackDialog.discoverMenu .streamHeading,#connection .connectTitle{margin:0 .3rem .65rem .75rem;flex:none}
+#app #trackDialog.discoverMenu h2,#connection .connectTitle #connectHeading{text-align:left;font-size:1.25rem;font-weight:450;letter-spacing:-.025em}
 #app #trackDialog.discoverMenu .trackList{display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem;max-height:none;min-height:0;padding:.2rem;margin:0}
 #app #trackDialog.discoverMenu.genre .trackList{grid-template-columns:repeat(3,minmax(0,1fr))}
 #app #trackDialog.discoverMenu .trackList button{margin:0;min-height:44px;padding:.75rem .7rem;font-size:.95rem;font-weight:400;line-height:1.25;background:none;color:#ddd;border-radius:.58rem;border:0}
@@ -231,11 +243,14 @@ html.compactTV{font-size:1.2vw}
 .tmdbCredit{display:block;max-width:32rem;color:var(--soft);font-size:.82rem;line-height:1.5;margin-top:1.5rem}
 .tmdbCredit img{display:block;width:6rem;margin-bottom:.5rem}
 @media(max-width:850px){
- .web #app #discoverGrid .collectionBar{flex-wrap:wrap;gap:0}
- .web #app #discoverGrid .collectionBar h1{font-size:1.35rem}
- .web #app #discoverGrid #tabs{order:4;flex:1 0 100%;display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:.2rem;align-items:stretch;margin-top:.42rem}
- .web #app #surface #discoverGrid #tabs button{padding:.42rem .15rem;font-size:.83rem}
- .web #app #discoverGrid #tabs button span{white-space:normal;text-align:left;overflow-wrap:anywhere}
+ .web #app .collection .collectionBar{flex-wrap:wrap;gap:0}
+ .web #app .collection .collectionBar h1{font-size:1.35rem}
+ .web #app .collection #tabs{order:4;flex:1 0 100%;display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:.2rem;align-items:stretch;margin-top:.42rem}
+ .web #app #surface .collection #tabs button{min-height:3rem;padding:.42rem .15rem;font-size:.83rem}
+ .web #app .collection #tabs button span{white-space:normal;text-align:left;overflow-wrap:anywhere}
+ .web #app #libraryGrid #tabs{display:flex;justify-content:flex-start}
+ .web #app #surface #libraryGrid #tabs button{padding:.42rem .6rem}
+ .web #app #favoritesGrid #tabs{grid-template-columns:.85fr 1fr 1fr}
  .web #app #trackDialog.discoverMenu.genre .trackList{grid-template-columns:repeat(2,minmax(0,1fr))}
  .web #app #trackDialog.discoverMenu .trackList button{font-size:.9rem;padding:.7rem}
 }
