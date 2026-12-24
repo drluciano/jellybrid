@@ -97,6 +97,11 @@ function trackLabel(s){
 function trackDetail(s){
  return [(s.Codec||'').toUpperCase(),({2:'Stereo',6:'5.1',8:'7.1'})[s.Channels],s.IsForced?'Forced':''].filter(Boolean).join('  ·  ')
 }
+function trackNumber(t,tracks){
+ if(t.Type!=='Subtitle'||t.native)return '';
+ const same=tracks.filter(s=>s.Type==='Subtitle'&&!s.native&&language(s.Language)===language(t.Language));
+ return same.length>1?' · Track '+(same.indexOf(t)+1):''
+}
 function menu(p,kind){
  clearPointer();
  const audio=kind==='sound',active=audio?p.audio:p.sub;
@@ -105,10 +110,11 @@ function menu(p,kind){
  if(!audio)tracks.unshift({Index:-1,Title:'Off'});
  const box=$('#picker');box.hidden=false;
  const tools=audio?'':'<button id="editStyle">Subtitle settings <b>›</b></button>'+
-  (p.track&&p.track.readyState===2?'<button id="editTiming">Subtitle delay <b>'+delayLabel(p)+'</b></button>':'');
+  (p.cueIndex?'<button id="editTiming">Subtitle delay <b>'+delayLabel(p)+'</b></button>':'');
  box.innerHTML='<h2>'+(audio?'Audio':'Subtitles')+'</h2>'+tools+(!audio&&tracks.length===1?'<p>No captions delivered by '+(p.item.disk?'Jellyfin':'Remux')+' or the TV.</p>':'')+'<div id="optionsList">' +(tracks.map(s=>{
   const selected=active===s.Index;
-  return '<button data-track="'+Number(s.Index)+'" class="'+(selected?'selected':'')+'"><span class="trackName">'+escapeHTML(trackLabel(s))+'<small>'+escapeHTML(trackDetail(s)+burnLabel(p.source,s))+'</small></span>'+(selected?icon('check'):'')+'</button>'
+  const count=p.cueCounts.get(s),details=count==null?'':count?' · '+count.toLocaleString()+(count===1?' cue':' cues'):' · Unreadable';
+  return '<button data-track="'+Number(s.Index)+'" class="'+(selected?'selected':'')+'"><span class="trackName">'+escapeHTML(trackLabel(s)+trackNumber(s,tracks))+'<small>'+escapeHTML(trackDetail(s)+burnLabel(p.source,s)+details)+'</small></span>'+(selected?icon('check'):'')+'</button>'
  }).join('')||'<p>No alternate tracks available.</p>')+'</div>';
  const selected=box.querySelector('.selected')||box.querySelector('button');if(selected){focus(selected);selected.scrollIntoView({block:'nearest'})}
 }
@@ -163,46 +169,65 @@ function resolveTrack(source,previous,type,config,allowBurn=false){
  return preferredTrack(list,config,subtitle,subtitle?source.DefaultSubtitleStreamIndex:source.DefaultAudioStreamIndex)
 }
 function tvCaptions(p){
- return Array.from(p.video.textTracks).filter(t=>t!==(p.track&&p.track.track)&&['subtitles','captions'].includes(t.kind)).map((t,i)=>({
+ return Array.from(p.video.textTracks).filter(t=>['subtitles','captions'].includes(t.kind)).map((t,i)=>({
   Type:'Subtitle',Language:t.language,Title:t.label,Index:-2-i,Codec:'TV',native:t
  }))
 }
 function clearSub(p){
+ if(p.captionRequest)p.captionRequest.abort();
  p.captionRequest=null;
  clearTimeout(p.cueTimer);p.cueIndex=null;
  if(p.overlay){p.overlay.hidden=true;p.overlay.textContent=''}
- if(p.track)p.track.track.oncuechange=null;
- if(p.track){p.track.remove();p.track=null}
- if(p.objectURL){URL.revokeObjectURL(p.objectURL);p.objectURL=null}
  for(const t of Array.from(p.video.textTracks))if(t.kind==='subtitles'||t.kind==='captions')t.mode='disabled'
 }
 function textSub(s){return s&&s.DeliveryMethod!=='Encode'&&(/^(subrip|srt|vtt|webvtt|ass|ssa|mov_text|text)$/i.test(s.Codec)||/\.vtt/i.test(s.DeliveryUrl||''))}
+function forcedCaption(t){return t.IsForced||/\bforced\b/i.test([t.Title,t.DisplayTitle].join(' '))}
+function captionChoices(p,s){
+ const lang=language(s.Language);
+ if(!p.autoSubtitles||forcedCaption(s)||!lang||lang==='und')return [s];
+ // Only probe delivered sidecars. Never request extraction, burned-in video
+ // or another language to replace a signs-only or broken default.
+ const others=p.streams.filter(t=>t.Index!==s.Index&&availableSub(t)&&textSub(t)&&
+  t.IsExternal&&t.DeliveryUrl&&language(t.Language)===lang&&!forcedCaption(t));
+ return [s,...others.slice(0,5)]
+}
+async function readCaptions(p,s,request){
+ const path=/\.(vtt|srt)(?:\?|$)/i.test(s.DeliveryUrl||'')?s.DeliveryUrl:'/Videos/'+p.item.Id+'/'+p.source.Id+'/Subtitles/'+s.Index+'/0/Stream.vtt';
+ const timeout=setTimeout(()=>request.abort(),7000);
+ try{
+  const res=await fetch(mediaUrl(path,p.item),{signal:request.signal});
+  if(!res.ok)throw Error('Subtitle download failed');
+  return parseCaptions(await res.text())
+ }finally{clearTimeout(timeout)}
+}
 async function setCaption(p,s){
+ if(p.captionRequest)p.captionRequest.abort();
+ const previous=p.streams.concat(tvCaptions(p)).find(t=>t.Index===p.sub);
  p.desiredSub=s;
  if(!s){p.autoTV=false;clearSub(p);p.sub=-1;return}
  if(s.native){clearSub(p);s.native.mode='showing';p.sub=s.Index;return}
- const request=p.captionRequest={};
- const path=/\.vtt/i.test(s.DeliveryUrl||'')?s.DeliveryUrl:'/Videos/'+p.item.Id+'/'+p.source.Id+'/Subtitles/'+s.Index+'/0/Stream.vtt';
- const res=await fetch(mediaUrl(path,p.item));
- if(!res.ok)throw Error('The server could not load this subtitle track.');
- const text=await res.text();
- if(!text.trim().startsWith('WEBVTT')||!text.includes('-->'))throw Error('This caption track contains no timed text.');
- if(player!==p||request!==p.captionRequest)return;
- clearSub(p);p.sub=-1;
- const track=document.createElement('track');track.kind='subtitles';track.label=trackLabel(s);
- p.track=track;p.objectURL=URL.createObjectURL(new Blob([text],{type:'text/vtt'}));
- p.overlay=$('#captions');
- function failed(){
-  if(player===p&&p.track===track){clearSub(p);p.sub=-1;toast('No readable captions. Select another subtitle track.')}
+ let best;
+ for(const track of captionChoices(p,s)){
+  const request=p.captionRequest=new AbortController();
+  let cues;
+  try{cues=await readCaptions(p,track,request)}catch(_){cues=[]}
+  if(player!==p||request!==p.captionRequest)return;
+  p.cueCounts.set(track,cues.length);
+  if(!cues.length)continue;
+  const sparse=sparseCaptions(p,cues);
+  if(!best||(!sparse&&cues.length>=2*best.cues.length))best={track,cues,sparse};
+  if(!best.sparse)break
  }
- track.onerror=failed;
- track.onload=()=>{
-  if(player!==p||p.track!==track)return;
-  if(!track.track.cues||!track.track.cues.length){failed();return}
-  p.sub=s.Index;track.track.oncuechange=()=>renderCaptions(p);renderCaptions(p);report(p,'/Progress');
-  if(p.menu==='subs'&&!$('#subtitleEditor'))menu(p,'subs')
- };
- track.src=p.objectURL;p.video.appendChild(track);track.track.mode='hidden'
+ p.captionRequest=null;
+ if(!best){
+  p.desiredSub=previous;
+  throw Error('No readable captions. Select another subtitle track.')
+ }
+ clearSub(p);
+ p.desiredSub=best.track;p.sub=best.track.Index;p.cueIndex=best.cues;
+ p.overlay=$('#captions');renderCaptions(p);report(p,'/Progress');
+ if(p.menu==='subs'&&!$('#subtitleEditor'))menu(p,'subs');
+ if(p.autoSubtitles&&best.sparse&&!forcedCaption(best.track))toast('This subtitle track has very few lines. Check Subtitles for other tracks.')
 }
 // Static playback sends every audio track unchanged. Ask Remux to map one
 // explicitly when the TV cannot expose the full track list.
@@ -242,6 +267,7 @@ function trackUrl(item,source,sid,audio,burn=-1){
 async function chooseTrack(p,index){
  if(p.switching)return;
  const audio=p.menu==='sound';closeMenu(p);
+ if(!audio){p.autoSubtitles=false;p.autoTV=false}
  if(index===(audio?p.audio:p.sub)&&!(index===-1&&!audio&&p.desiredSub))return;
  const a=audio?index:p.audio,sub=audio&&p.desiredSub?p.desiredSub.Index:audio?p.sub:index;
  const s=p.streams.filter(availableSub).concat(tvCaptions(p)).find(t=>t.Index===sub);
@@ -318,9 +344,9 @@ function playerKey(p,k){
 }
 function wirePlayer(p){
  const v=p.video,seek=$('#seek'),root=$('#cinema');
- p.delays=new Map();
+ p.delays=new Map();p.cueCounts=new WeakMap();
  applyCaptionStyle(root,captionStyle());
- v.onseeked=()=>renderCaptions(p);
+ v.onseeked=v.onratechange=()=>renderCaptions(p);
  document.body.classList.add('playing');
  const point=e=>{const box=seek.getBoundingClientRect();return (e.clientX-box.left)*durationOf(p)/box.width};
  seek.onpointerdown=e=>{
@@ -361,9 +387,9 @@ function wirePlayer(p){
   if(p.start&&p.start<durationOf(p))v.currentTime=p.start;
   playState(p)
  };
- v.onplaying=()=>{if(player!==p)return;$('#spinner').hidden=true;
+ v.onplaying=()=>{if(player!==p)return;$('#spinner').hidden=true;renderCaptions(p);
   if(!p.started){p.started=true;report(p,'');p.interval=setInterval(()=>report(p,'/Progress'),10000)}playState(p)};
- v.onpause=()=>{if(player===p){playState(p);report(p,'/Progress')}};
+ v.onpause=()=>{if(player===p){renderCaptions(p);playState(p);report(p,'/Progress')}};
  v.ontimeupdate=()=>{if(player!==p)return;p.last=v.currentTime;paintTime(p);promptEpisode(p);if(p.cueIndex)renderCaptions(p)};
  v.onended=()=>{if(player===p)episodeEnded(p)};
  v.onerror=()=>{

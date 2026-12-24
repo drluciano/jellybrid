@@ -542,7 +542,7 @@ function tracks(){
 }
 function trackName(t){
  if(t.Index===-1)return 'Off';
- const label=trackLabel(t),warning=burnLabel(info.sources[info.index],t);
+ const label=trackLabel(t),warning=trackNumber(t,info.trackChoices.sub)+burnLabel(info.sources[info.index],t);
  if(t.DisplayTitle)return label+warning;
  const name=!t.Title&&language(t.Language)==='eng'?'English':label;
  return [name,trackDetail(t)].filter(Boolean).join(' · ')+warning
@@ -630,12 +630,13 @@ async function play(resume){
   const useHls=burn||source.SupportsDirectPlay===false||needsSelection||browserNeedsHls(source);
   const p=player={video:v,source,item:current,sid,audio:index,streams,trans,start,burn,sub:burn?captionTrack.Index:-1,method:useHls?'Transcode':'DirectPlay',last:start,started:false};
   p.autoTV=!captionsOff&&!captionTrack;p.desiredSub=captionTrack;
+  p.autoSubtitles=!info.explicitSubtitle&&info.config.SubtitleMode!=='OnlyForced';
   wirePlayer(p);offerEpisodes(p);syncPlayback(p);
   if(onTV&&videoFormat(source).hdr&&burn)toast('Burned-in subtitles use SDR. Select a text track or Off to restore original video.');
   else if(!captionsOff&&!captionTrack&&onTV&&videoFormat(source).hdr&&preferredTrack(streams.filter(availableSub),info.config,true,source.DefaultSubtitleStreamIndex))toast('Keeping HDR. Only burn-in subtitles matched your preference.');
   else if(selected&&!captionTrack)toast('This version has no matching subtitles.')
   attachVideo(p,useHls?trans:direct,useHls);
-  if(captionTrack&&!burn)setCaption(p,captionTrack).catch(err=>{if(player===p&&p.captionRequest)toast(err.message)});
+  if(captionTrack&&!burn)setCaption(p,captionTrack).catch(err=>{if(player===p)toast(err.message)});
 
  }catch(err){if(epoch===e)toast(err.message)}finally{
   if(epoch===e){loading=false;if($('#opening'))$('#opening').remove()}

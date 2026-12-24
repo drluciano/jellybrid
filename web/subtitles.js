@@ -1,7 +1,44 @@
 'use strict';
 
-// WebVTT stays in hidden mode. Leave the browser's cue list unmodified so
-// seeking, negative offsets and resetting to zero never lose the first cue.
+// Read delivered text directly. Some TV players never fire cuechange for a
+// hidden <track>. Keep the same video clock for normal and delayed captions.
+function parseCaptions(text){
+ const cues=[],entities={amp:'&',lt:'<',gt:'>',nbsp:'\u00a0',lrm:'\u200e',rlm:'\u200f',quot:'"',apos:"'"};
+ const stamp=/^(?:(\d+):)?([0-5]?\d):([0-5]\d)[.,](\d{3})$/;
+ function seconds(s){
+  const parts=stamp.exec(s);
+  return parts?Number(parts[1]||0)*3600+Number(parts[2])*60+Number(parts[3])+Number(parts[4])/1000:NaN
+ }
+ for(const block of text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split(/\n[ \t]*\n+/)){
+  const lines=block.trim().split('\n');
+  if(/^(NOTE|STYLE|REGION)(\s|$)/.test(lines[0]))continue;
+  const i=lines[0].includes('-->')?0:1;
+  const timing=/^\s*(\S+)\s*-->\s*(\S+)/.exec(lines[i]||'');
+  if(!timing)continue;
+  const startTime=seconds(timing[1]),endTime=seconds(timing[2]);
+  if(!(endTime>startTime)||!Number.isFinite(endTime))continue;
+  // Decode after removing formatting. Only write plain text to the overlay.
+  const content=lines.slice(i+1).join('\n').replace(/<br\s*\/?>/gi,'\n')
+   .replace(/<\/?(?:[a-z][^<>\n]*|\d[\d:.]*)>/gi,'')
+   .replace(/&(amp|lt|gt|nbsp|lrm|rlm|quot|apos|#\d+|#x[\da-fA-F]+);/g,(all,key)=>{
+    if(key[0]!=='#')return entities[key];
+    const n=key[1]==='x'?parseInt(key.slice(2),16):Number(key.slice(1));
+    return n>0&&n<=0x10ffff?String.fromCodePoint(n):all
+   }).trim();
+  if(content)cues.push({startTime,endTime,text:content})
+ }
+ cues.sort((a,b)=>a.startTime-b.startTime);
+ // A running maximum keeps long, overlapping lines visible after a seek.
+ let end=0;
+ for(const cue of cues)cue.lastEnd=end=Math.max(end,cue.endTime);
+ return cues
+}
+function sparseCaptions(p,cues){
+ // Short clips and quiet scenes alone are poor evidence. Check the entire
+ // track against the title runtime, falling back to its last timestamp.
+ const runtime=durationOf(p),span=Math.max(runtime,cues[cues.length-1].lastEnd);
+ return span>=600?cues.length<span/30:!runtime&&cues.length===1
+}
 function delayKey(p){return p.source.Id+':'+p.sub}
 function delayOf(p){return p.delays.get(delayKey(p))||0}
 function delayLabel(p){
@@ -9,39 +46,27 @@ function delayLabel(p){
  return (ms<0?'−':ms>0?'+':'')+(Math.abs(ms)/1000).toFixed(1)+' s'
 }
 function renderCaptions(p){
- if(player!==p||!p.track||p.track.readyState!==2)return;
+ if(player!==p||!p.cueIndex)return;
  clearTimeout(p.cueTimer);
- const track=p.track.track,delay=delayOf(p);
- let active;
- if(!delay){
-  p.cueIndex=null;active=Array.from(track.activeCues||[])
- }else{
-  // Find all overlapping cues at the shifted time. The running maximum
-  // lets the backwards scan stop even when a long cue spans shorter ones.
-  if(!p.cueIndex){
-   let end=0;
-   p.cueIndex=Array.from(track.cues,c=>({cue:c,lastEnd:end=Math.max(end,c.endTime)}))
-  }
-  const list=p.cueIndex,v=p.video,t=v.currentTime-delay/1000;
-  let lo=0,hi=list.length;
-  while(lo<hi){
-   const mid=(lo+hi)>>1;
-   if(list[mid].cue.startTime<=t)lo=mid+1;else hi=mid
-  }
-  let next=lo<list.length?list[lo].cue.startTime:Infinity;
-  active=[];
-  for(let i=lo-1;i>=0&&list[i].lastEnd>t;i--){
-   const c=list[i].cue;
-   if(c.endTime>t){active.unshift(c);next=Math.min(next,c.endTime)}
-  }
-  // timeupdate also resynchronizes after buffering and changes in playback rate.
-  if(!v.paused&&!v.seeking&&v.playbackRate>0&&next-t<1){
-   p.cueTimer=setTimeout(()=>renderCaptions(p),Math.max(16,Math.ceil(1000*(next-t)/v.playbackRate)))
-  }
+ const list=p.cueIndex,v=p.video,t=v.currentTime-delayOf(p)/1000;
+ let lo=0,hi=list.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(list[mid].startTime<=t)lo=mid+1;else hi=mid
  }
- const text=active.map(c=>c.getCueAsHTML?c.getCueAsHTML().textContent:c.text).join('\n');
+ let next=lo<list.length?list[lo].startTime:Infinity;
+ const active=[];
+ for(let i=lo-1;i>=0&&list[i].lastEnd>t;i--){
+  const c=list[i];
+  if(c.endTime>t){active.unshift(c.text);next=Math.min(next,c.endTime)}
+ }
+ const text=active.join('\n');
  if(p.overlay.textContent!==text)p.overlay.textContent=text;
- p.overlay.hidden=!text
+ p.overlay.hidden=!text;
+ // Bound the wait in case the TV buffers or rarely sends timeupdate.
+ if(!v.paused&&!v.seeking&&v.playbackRate>0&&Number.isFinite(next)){
+  p.cueTimer=setTimeout(()=>renderCaptions(p),Math.max(16,Math.min(500,Math.ceil(1000*(next-t)/v.playbackRate))))
+ }
 }
 
 const styleChoices={
@@ -136,7 +161,7 @@ function openSubtitleSettings(p){
  refresh()
 }
 function openSubtitleDelay(p){
- if(!p.track||p.track.readyState!==2)return;
+ if(!p.cueIndex)return;
  const panel=editorPanel(p,'timing','Subtitle delay',
   '<div class="delayPanel"><div class="delayTitle"><h2>Subtitle delay</h2><strong aria-live="polite"></strong></div>'+
   '<button data-shift><span data-step="-1">‹ &nbsp; Earlier</span><b>0.1 s</b><span data-step="1">Later &nbsp; ›</span></button>'+

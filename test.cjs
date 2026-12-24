@@ -21,6 +21,14 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  let failSave=false;
  let checkLibrary=false,fileUnavailable=false;
  const localId='11111111111111111111111111111111',sourceRequests=[],network=[],localHearts=new Set();
+ // Reproduce the ratio of a partial listing to full dialogue, without using
+ // any real subtitles. Keep the first two minutes free for timing checks.
+ const stamp=seconds=>new Date(seconds*1000).toISOString().slice(11,23);
+ const tail=(count,interval)=>Array.from({length:count},(_,i)=>{
+  const t=120+i*interval;
+  return '\n\n'+stamp(t)+' --> '+stamp(t+2)+'\nSample '+i
+ }).join('');
+ const partialText='WEBVTT'+tail(60,105),fullText='WEBVTT\n\n00:00:00.000 --> 00:01:12.050\nSubtitle test\n\n00:01:12.050 --> 00:01:12.900\nNext line\n\n00:01:12.500 --> 00:01:13.000\nOverlap\n\n00:01:13.000 --> 00:01:55.000\nSubtitle test'+tail(1861,4);
  await p.route('**/*',async r=>{
   const url=new URL(r.request().url()),path=url.pathname;
   if(url.origin==='http://test.local')return r.fulfill({path:'web/'+(path==='/'?'index.html':path.slice(1))});
@@ -95,13 +103,18 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
     const replacement=json.MediaSources[0];
     replacement.Id='replacement';
     replacement.MediaStreams.forEach(t=>t.Index+=5);
+    // A sparse, unmarked English default followed by a complete sidecar.
+    const full=replacement.MediaStreams.find(t=>t.Type==='Subtitle');
+    Object.assign(full,{DeliveryMethod:'External',IsExternal:true,DeliveryUrl:'/Videos/movie/full/Stream.vtt'});
+    replacement.MediaStreams.unshift({...full,Language:'eng',Index:9,DeliveryUrl:'/Videos/movie/partial/Stream.vtt'});
+    replacement.DefaultSubtitleStreamIndex=9;
     // A prebuilt Remux URL can describe a previous burn-in selection.
     replacement.TranscodingUrl='/videos/movie/master.m3u8?MediaSourceId=replacement&PlaySessionId=ps&VideoCodec=h264&AudioCodec=aac&SubtitleStreamIndex=9&SubtitleMethod=Encode&TranscodeReasons=SubtitleCodecNotSupported';
     json.MediaSources=[replacement]
    }
   }
   if(noSources&&json.MediaSources)json.MediaSources=[];
-  if(path.endsWith('/Stream.vtt'))return r.fulfill({headers,contentType:'text/vtt',body:'WEBVTT\n\n00:00:00.000 --> 00:01:12.050\nSubtitle test\n\n00:01:12.050 --> 00:01:12.900\nNext line\n\n00:01:12.500 --> 00:01:13.000\nOverlap\n\n00:01:13.000 --> 00:01:55.000\nSubtitle test\n'});
+  if(path.endsWith('/Stream.vtt'))return r.fulfill({headers,contentType:'text/vtt',body:path.includes('/partial/')?partialText:fullText});
   if(path.endsWith('/stream')||path.endsWith('/fixture.mp4')){
    if(path.endsWith('/stream'))progress=url.searchParams.get('Static')==='true';
    if(!fs.existsSync('dist/clip.mp4'))return r.fulfill({status:404,headers});
@@ -321,7 +334,9 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await p.waitForSelector('video');await p.waitForTimeout(150);assert.equal(await p.locator('#opening').count(),0);
  if(fs.existsSync('dist/clip.mp4')){
   await p.waitForFunction(()=>document.querySelector('video').currentTime>0);
-  await p.waitForFunction(()=>document.querySelector('track')?.readyState===2);
+  await p.waitForSelector('#captions:visible');
+  assert.deepEqual(await p.evaluate(()=>[player.sub,player.desiredSub.Index,player.cueIndex.length]),[8,8,1865]);
+  assert.deepEqual(network.filter(r=>r.path.endsWith('/Stream.vtt')).map(r=>r.path),['/Videos/movie/partial/Stream.vtt','/Videos/movie/full/Stream.vtt']);
   assert(await p.locator('video').evaluate(v=>v.dataset.request.includes('master.m3u8')&&v.currentSrc.includes('AudioStreamIndex=7')&&v.currentSrc.includes('MediaSourceId=replacement')&&v.currentSrc.includes('VideoCodec=copy')));
   assert.match(await p.textContent('#format'),/Video copy/);
   assert(!await p.locator('video').evaluate(v=>/SubtitleMethod|TranscodeReasons/.test(v.dataset.request)));
@@ -361,6 +376,14 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   await key('ArrowRight');await key('ArrowDown');await focused('#seek');
   await key('ArrowDown');await key('ArrowRight');await key('Enter');
   await p.waitForSelector('#picker');await audit('14-subtitles');
+  assert.match(await p.textContent('[data-track="9"]'),/Track 1.*60 cues/);
+  assert.match(await p.textContent('[data-track="8"].selected'),/Track 2.*1\D?865 cues/);
+  await wheel(-120,'[data-track="9"]');await key('Enter');
+  await p.waitForFunction(()=>player.sub===9&&player.cueIndex.length===60&&document.querySelector('#captions').hidden);
+  await key('Enter');await focused('[data-track="9"]');await key('ArrowDown');await key('Enter');
+  await p.waitForFunction(()=>player.sub===8&&!document.querySelector('#captions').hidden);
+  await key('Enter');await focused('[data-track="8"]');await wheel(-120,'[data-track="9"]');
+  console.log('PASS: sparse English default, automatic full text, numbered tracks and manual override');
   await wheel(-120,'[data-track="-1"]');await wheel(-120,'#editTiming');
   await key('ArrowUp');await focused('#editStyle');await key('Enter');
   await p.click('[data-pref=position] [data-step="-1"]');
@@ -395,9 +418,14 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   await p.click('[data-reset]');await jumpTo(72);
   await p.click('[data-done]');await wheel(120,'[data-track="-1"]');await key('Enter');
   console.log('PASS: profile styles, in-player preview, earlier/later cues, overlap, seek and reset');
-  await p.waitForFunction(()=>!document.querySelector('track'));
-  await key('Enter');await key('ArrowDown');await key('Enter');
-  await p.waitForFunction(()=>document.querySelector('track')?.readyState===2);
+  await p.waitForFunction(()=>!player.cueIndex&&player.sub===-1&&document.querySelector('#captions').hidden);
+  assert(await p.evaluate(async()=>{
+   const pending=setCaption(player,player.streams.find(t=>t.Index===8));
+   await setCaption(player,null);await pending;
+   return !player.cueIndex&&!player.desiredSub&&player.sub===-1&&document.querySelector('#captions').hidden
+  }));
+  await key('Enter');await key('ArrowDown');await key('ArrowDown');await key('Enter');
+  await p.waitForFunction(()=>player.sub===8&&player.cueIndex?.length===1865);
   await key('ArrowLeft');await key('Enter');await p.waitForSelector('#picker');
   await p.screenshot({path:'dist/audio-test.png'});await key('ArrowUp');await key('ArrowUp');await key('Enter');
   await p.waitForFunction(()=>document.querySelector('video').currentSrc.includes('AudioStreamIndex=5')&&document.querySelector('video').currentTime>71);
@@ -424,7 +452,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   await key('ArrowRight');await focused('#source');await key('ArrowDown');await key('Enter');
   await key('ArrowUp');await key('ArrowUp');await key('Enter');assert.equal(await value('#audio'),'0');
   await key('ArrowDown');await key('Enter');await key('ArrowUp');await key('Enter');assert.equal(await value('#sub'),'-1');
-  await key('ArrowLeft');await focused('[data-action=resume]');await key('Enter');await p.waitForFunction(()=>document.querySelector('video')?.currentTime>71);assert(progress);assert.equal(await p.locator('track').count(),0);
+  await key('ArrowLeft');await focused('[data-action=resume]');await key('Enter');await p.waitForFunction(()=>document.querySelector('video')?.currentTime>71);assert(progress);
+  assert(await p.evaluate(()=>!player.cueIndex&&!player.desiredSub&&player.sub===-1&&document.querySelector('#captions').hidden));
   await p.evaluate(()=>{player.streams=player.streams.filter(t=>t.Type!=='Subtitle')});
   await p.click('#subs');await p.waitForSelector('#picker p');
   assert((await p.textContent('#picker')).includes('No captions delivered'));

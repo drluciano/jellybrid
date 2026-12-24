@@ -19,7 +19,7 @@ const api=process.env.JELLYFIN_URL||backend(8096);
 const item={Type:'Movie',Name:'Winter Tide',Id:'winter',ProductionYear:2026,Overview:'On the far edge of the coast, a lighthouse keeper discovers a message from the future.',Genres:['Drama','Adventure'],CommunityRating:8.1,ImageTags:{Primary:'test'}};
 const series={...item,Type:'Series',Name:'Northern Lights',Id:'aurora'};
 const episodes=['First light','Into the night','Daybreak'].map((Name,i)=>({...item,Type:'Episode',Id:'ep'+i,Name,SeriesName:series.Name,SeriesId:series.Id,SeasonId:'s1',ParentIndexNumber:1,IndexNumber:i+1,RunTimeTicks:280000000}));
-const errors=[],requests=[],played=[];
+const errors=[],requests=[],played=[],captions=[];
 async function fixture(route){
  const req=route.request(),u=new URL(req.url()),p=u.pathname;
  const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'*','Access-Control-Allow-Headers':'*'};
@@ -47,7 +47,15 @@ async function fixture(route){
  if(p.endsWith('/PlaybackInfo')){
   const body=req.postDataJSON();
   assert(!JSON.stringify(body.DeviceProfile.DirectPlayProfiles).includes('mkv'));
-  json={PlaySessionId:'play',MediaSources:[{Id:'version1',Container:'mkv',Name:'Winter Tide 1080p',SupportsDirectPlay:false,MediaStreams:[{Type:'Video',Codec:'hevc',Index:0},{Type:'Audio',Codec:'ac3',Language:'eng',Index:1}]}]}
+  const tracks=[2,3,4,5].map(Index=>({Type:'Subtitle',Language:'eng',Index,IsExternal:true,DeliveryMethod:'External',Codec:'webvtt',DeliveryUrl:'/captions/'+Index+'.vtt'}));
+  tracks[1].IsForced=true;
+  json={PlaySessionId:'play',MediaSources:[{Id:'version1',Container:'mkv',Name:'Winter Tide 1080p',SupportsDirectPlay:false,MediaStreams:[{Type:'Video',Codec:'hevc',Index:0},{Type:'Audio',Codec:'ac3',Language:'eng',Index:1},...tracks]}]}
+ }
+ if(p.startsWith('/captions/')){
+  captions.push(p);
+  const body=p.endsWith('/2.vtt')?'WEBVTT\n\nNOTE bad --> data\n\n00:02.000 --> 00:01.000\nInvalid':
+   '\uFEFFWEBVTT\r\n\r\nid-1\r\n00:00.000 --> 00:09.000 align:start\r\n<v First><i>One &amp; two</i></v>\r\n\r\n2\r\n00:00:09,000 --> 00:00:27,900\r\nSecond line<br>After seek';
+  return route.fulfill({headers,contentType:'text/vtt',body})
  }
  if(p.endsWith('.m3u8')||p.endsWith('.ts')){
   requests.push(u);
@@ -117,7 +125,12 @@ async function run(){
    console.log('decode diagnostics',await p.evaluate(()=>[document.querySelector('#status').textContent,typeof Hls,typeof MediaSource,document.querySelector('video')?.error?.message,document.querySelector('video')?.readyState]),requests.length);throw err
   }
   assert(requests.some(u=>u.searchParams.get('VideoCodec')==='h264'&&u.searchParams.get('AudioCodec')==='aac'));
+  await p.waitForSelector('#captions:visible');
+  assert.equal(await p.textContent('#captions'),'One & two');
+  assert.deepEqual(captions,['/captions/2.vtt','/captions/4.vtt']);
   await click(p,'#skipPart');await p.waitForFunction(()=>document.querySelector('video').currentTime>=9);
+  await p.waitForFunction(()=>document.querySelector('#captions').textContent==='Second line\nAfter seek');
+  console.log('PASS invalid subtitle recovery, forced track exclusion, formatted text and caption timing after seek');
   console.log('PASS HLS playback, seek and marker-based intro skipping');
   await click(p,'#linkPlayer');await click(p,'[data-mode=remote]');await click(p,'[data-do=create]');try{await p.waitForSelector('#qr svg')}catch(e){console.log('pair state',await p.evaluate(()=>[typeof qrcode,document.querySelector('#connection')?.textContent?.slice(0,130),document.querySelector('#status').textContent]));throw e}
   const remote=await p.inputValue('.inviteLink');await shot(p,'pair-check');

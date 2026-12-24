@@ -83,6 +83,10 @@ For HDR, automatic subtitle selection prefers a matching delivered text track or
 
 ### Subtitles
 
+When several tracks share a language, Jellybrid numbers them and shows the number of timed captions (cues) for tracks it has checked. If the automatic choice is unreadable or has very few cues for the runtime, Jellybrid checks up to five other external text tracks in that language. It keeps your manual selection, including Off, and respects forced-only mode. Cue counts help identify partial tracks but cannot guarantee the timing matches your release.
+
+If Remux supplies just one English track, check `DeduplicateSubtitleTracks` and `MaxExternalSubtitlesPerLanguage`. Disabling deduplication and allowing several tracks per language gives the player alternatives when the subtitle provider offers them. These settings apply to the entire Remux server.
+
 Open **Account → Subtitle settings**, or **Subtitles → Subtitle settings** during playback. Left and Right change the preview. The color, size, vertical position, background opacity, edge and weight are saved automatically for this profile on this TV. Choose Restore defaults to undo appearance changes.
 
 With a delivered text track playing, open **Subtitles → Subtitle delay**. Each adjustment moves the captions by 0.1 seconds. Press Left for earlier captions if they appear late, or Right for later captions if they appear early. You can also click Earlier or Later. Back keeps the adjustment. Reset to zero restores the original timing. Each offset applies to that source and subtitle track until you leave playback. Captions drawn by the TV or burned into the picture are outside Jellybrid's timing and appearance controls.
