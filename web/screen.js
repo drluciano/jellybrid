@@ -167,6 +167,10 @@ function detachHls(p){
 }
 async function attachVideo(p,url,hls,autoplay=true){
  detachHls(p);
+ if(onTV&&hls){
+  const codec=new URL(url).searchParams.get('VideoCodec');
+  p.videoRoute=codec==='copy'?'HLS · Video copy':p.burn?'HLS · Subtitle burn-in':codec?'HLS · Video conversion':'HLS'
+ }
  const v=p.video,stamp=p.mediaChange;
  v.autoplay=autoplay;
  if(hls&&!onTV&&!v.canPlayType('application/vnd.apple.mpegurl')){

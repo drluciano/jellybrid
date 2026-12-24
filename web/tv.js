@@ -361,8 +361,7 @@ function streamLabel(s,i){
  const quality=width>=3700||height>=2160?'4K':width>=1800||height>=1080?'1080p':width>=1200||height>=720?'720p':width||height?'Other':
   /\b(2160p?|4k|uhd)\b/i.test(name)?'4K':/\b1080[pi]?\b/i.test(name)?'1080p':/\b720p?\b/i.test(name)?'720p':'Other';
  const format=/\bremux\b/i.test(name)?'Remux':/blu[ -]?ray|bdrip/i.test(name)?'Blu-ray':/web[ .-]?dl/i.test(name)?'WEB-DL':/web[ .-]?rip/i.test(name)?'WEBRip':'';
- const range=name+' '+(video.VideoRangeType||'');
- const hdr=/\bDV\b|Dolby Vision|DOVI/i.test(range)?'Dolby Vision':/HDR10\+|HDR10Plus/i.test(range)?'HDR10+':/HDR10/i.test(range)?'HDR10':/HDR/i.test(range)?'HDR':/SDR/i.test(range)?'SDR':'';
+ const hdr=videoFormat(s).range;
  const codecs=(video.Codec||'')+' '+name;
  const codec=/hevc|[hx]\.?265/i.test(codecs)?'HEVC':/av1/i.test(codecs)?'AV1':/[hx]\.?264|avc/i.test(codecs)?'H.264':'';
  const audio=/atmos/i.test(name)?'Atmos':/truehd/i.test(name)?'TrueHD':/dts-hd/i.test(name)?'DTS-HD':/DD\+|EAC3/i.test(name)?'DD+':/AAC/i.test(name)?'AAC':'';
@@ -531,7 +530,8 @@ function tracks(){
  sourceLabel();
  const sub=all.filter(availableSub);
  const preferred=preferredTrack(audio,info.config,false,s.DefaultAudioStreamIndex);
- const selected=preferredTrack(sub,info.config,true,s.DefaultSubtitleStreamIndex);
+ const selected=preferredTrack(automaticSubs(s),info.config,true,s.DefaultSubtitleStreamIndex);
+ info.explicitSubtitle=false;
  info.trackChoices={audio,sub:sub.length?[{Title:'Off',Index:-1},...sub]:[]};
  const row=(key,label,track)=>{
   const value=track?track.Index:-1;
@@ -542,10 +542,10 @@ function tracks(){
 }
 function trackName(t){
  if(t.Index===-1)return 'Off';
- const label=trackLabel(t);
- if(t.DisplayTitle)return label;
+ const label=trackLabel(t),warning=burnLabel(info.sources[info.index],t);
+ if(t.DisplayTitle)return label+warning;
  const name=!t.Title&&language(t.Language)==='eng'?'English':label;
- return [name,trackDetail(t)].filter(Boolean).join(' · ')
+ return [name,trackDetail(t)].filter(Boolean).join(' · ')+warning
 }
 function openTrackMenu(key){
  if(loading)return;
@@ -563,6 +563,7 @@ function openTrackMenu(key){
   if(!button&&e.target!==overlay)return;
   if(button&&button.dataset.index!=null){
    const t=list.find(t=>t.Index===Number(button.dataset.index));
+   if(key==='sub')info.explicitSubtitle=true;
    control.value=t.Index;control.querySelector('strong').textContent=trackName(t)
   }
   clearPointer();overlay.remove();focus(control)
@@ -604,7 +605,8 @@ async function play(resume){
  if($('.primaryPlay[data-action=streams]')){loading=false;browseSources();return}
  const e=epoch,s=info.sources[info.index],audio=$('#audio')?Number($('#audio').value):undefined,sub=$('#sub')?Number($('#sub').value):-1;
  const selected=(s.MediaStreams||[]).find(t=>t.Type==='Subtitle'&&t.Index===sub);
- const requestedBurn=!!selected&&!textSub(selected);
+ const manualBurn=info.explicitSubtitle&&!!selected&&!textSub(selected);
+ const requestedBurn=!!selected&&!textSub(selected)&&(manualBurn||!onTV||videoFormat(s).range==='SDR');
  const start=resume?Math.floor(((current.UserData||{}).PlaybackPositionTicks||0)/1e7):0;
  try{
   const waiting=document.createElement('div');
@@ -617,8 +619,8 @@ async function play(resume){
   const streams=source.MediaStreams||[];
   const chosen=resolveTrack(source,(s.MediaStreams||[]).find(t=>t.Type==='Audio'&&t.Index===audio),'Audio',info.config);
   const index=chosen&&chosen.Index;
-  const captionsOff=!!$('#sub')&&sub===-1;
-  const captionTrack=captionsOff?null:resolveTrack(source,selected,'Subtitle',info.config);
+  const captionsOff=!!$('#sub')&&sub===-1&&info.explicitSubtitle;
+  const captionTrack=captionsOff?null:resolveTrack(source,selected,'Subtitle',info.config,manualBurn);
   const burn=!!captionTrack&&!textSub(captionTrack);
   const audioTracks=streams.filter(t=>t.Type==='Audio');
   const needsSelection=audioTracks.some(t=>t.Index!==index&&(t===audioTracks[0]||t.IsDefault))||audioTracks.some(t=>t.Index===index&&!audioOK(t));
@@ -629,7 +631,9 @@ async function play(resume){
   const p=player={video:v,source,item:current,sid,audio:index,streams,trans,start,burn,sub:burn?captionTrack.Index:-1,method:useHls?'Transcode':'DirectPlay',last:start,started:false};
   p.autoTV=!captionsOff&&!captionTrack;p.desiredSub=captionTrack;
   wirePlayer(p);offerEpisodes(p);syncPlayback(p);
-  if(selected&&!captionTrack)toast('This version has no matching subtitles.')
+  if(onTV&&videoFormat(source).hdr&&burn)toast('Burned-in subtitles use SDR. Select a text track or Off to restore original video.');
+  else if(!captionsOff&&!captionTrack&&onTV&&videoFormat(source).hdr&&preferredTrack(streams.filter(availableSub),info.config,true,source.DefaultSubtitleStreamIndex))toast('Keeping HDR. Only burn-in subtitles matched your preference.');
+  else if(selected&&!captionTrack)toast('This version has no matching subtitles.')
   attachVideo(p,useHls?trans:direct,useHls);
   if(captionTrack&&!burn)setCaption(p,captionTrack).catch(err=>{if(player===p&&p.captionRequest)toast(err.message)});
 

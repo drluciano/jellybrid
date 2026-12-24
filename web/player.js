@@ -63,8 +63,10 @@ function controls(){
 function playState(p){
  const v=p.video,b=$('#toggle');
  b.innerHTML=icon(v.paused?'play':'pause');b.setAttribute('aria-label',v.paused?'Play':'Pause');
- const height=v.videoHeight,quality=height>=1800?'4K':height?height+'p':'';
- $('#format').textContent=[quality,p.item.disk?'Local file':'',p.method==='DirectPlay'?'Direct Play':'HLS'].filter(Boolean).join('   ·   ');
+ const height=v.videoHeight,quality=v.videoWidth>=3700||height>=1800?'4K':height?height+'p':'';
+ // Describe the requested path. Only the display can confirm its picture mode.
+ const method=p.method==='DirectPlay'?'Direct Play':onTV&&p.videoRoute?p.videoRoute:'HLS';
+ $('#format').textContent=[quality,p.item.disk?'Local file':'',method].filter(Boolean).join('   ·   ');
  paintTime(p);controls()
 }
 function go(p,id){
@@ -106,7 +108,7 @@ function menu(p,kind){
   (p.track&&p.track.readyState===2?'<button id="editTiming">Subtitle delay <b>'+delayLabel(p)+'</b></button>':'');
  box.innerHTML='<h2>'+(audio?'Audio':'Subtitles')+'</h2>'+tools+(!audio&&tracks.length===1?'<p>No captions delivered by '+(p.item.disk?'Jellyfin':'Remux')+' or the TV.</p>':'')+'<div id="optionsList">' +(tracks.map(s=>{
   const selected=active===s.Index;
-  return '<button data-track="'+Number(s.Index)+'" class="'+(selected?'selected':'')+'"><span class="trackName">'+escapeHTML(trackLabel(s))+'<small>'+escapeHTML(trackDetail(s))+'</small></span>'+(selected?icon('check'):'')+'</button>'
+  return '<button data-track="'+Number(s.Index)+'" class="'+(selected?'selected':'')+'"><span class="trackName">'+escapeHTML(trackLabel(s))+'<small>'+escapeHTML(trackDetail(s)+burnLabel(p.source,s))+'</small></span>'+(selected?icon('check'):'')+'</button>'
  }).join('')||'<p>No alternate tracks available.</p>')+'</div>';
  const selected=box.querySelector('.selected')||box.querySelector('button');if(selected){focus(selected);selected.scrollIntoView({block:'nearest'})}
 }
@@ -117,6 +119,26 @@ function closeMenu(p){
 }
 function availableSub(t){
  return t.Type==='Subtitle'&&(t.DeliveryMethod==='Encode'||(t.DeliveryMethod!=='Embed'&&textSub(t)))
+}
+function videoFormat(s){
+ const video=(s.MediaStreams||[]).find(t=>t.Type==='Video')||{};
+ const type=String(video.VideoRangeType||''),transfer=String(video.ColorTransfer||'');
+ const classify=value=>/\bDV\b|Dolby[ ._-]?Vision|DOVI/i.test(value)?'Dolby Vision':
+  /HDR10\+|HDR10Plus/i.test(value)?'HDR10+':/HDR10/i.test(value)?'HDR10':
+  /HLG/i.test(value)?'HLG':/HDR/i.test(value)?'HDR':/SDR/i.test(value)?'SDR':'';
+ // Prefer probed video metadata. Resolution and bit depth alone do not imply HDR.
+ const range=classify(type)||(video.DvProfile?'Dolby Vision':'')||
+  (/smpte.?2084|^pq$/i.test(transfer)?'HDR':/arib.?std.?b67|hlg/i.test(transfer)?'HLG':'')||
+  classify(video.VideoRange)||classify(s.Name);
+ const hevc=video.Codec?/^(hevc|h\.?265|hvc1|hev1)$/i.test(video.Codec):/hevc|[hx]\.?265/i.test(s.Name||'');
+ return {range,hevc,hdr:!!range&&range!=='SDR'}
+}
+function burnLabel(source,t){
+ return onTV&&t.Type==='Subtitle'&&!t.native&&!textSub(t)&&videoFormat(source).hdr?' · Burn-in turns off HDR':''
+}
+function automaticSubs(source){
+ const keepHDR=onTV&&videoFormat(source).hdr;
+ return (source.MediaStreams||[]).filter(t=>availableSub(t)&&(!keepHDR||textSub(t)))
 }
 function resolvedSource(result,requested){
  const sources=(result.MediaSources||[]).filter(t=>t.Id&&!/^0+$/.test(t.Id));
@@ -129,9 +151,9 @@ function resolvedSource(result,requested){
  if(!source)throw Error('Remux could not open this stream. Choose another source.');
  return source
 }
-function resolveTrack(source,previous,type,config){
+function resolveTrack(source,previous,type,config,allowBurn=false){
  const subtitle=type==='Subtitle';
- const list=(source.MediaStreams||[]).filter(t=>subtitle?availableSub(t):t.Type===type);
+ const list=subtitle&&!allowBurn?automaticSubs(source):(source.MediaStreams||[]).filter(t=>subtitle?availableSub(t):t.Type===type);
  if(previous){
   const matches=list.filter(t=>language(t.Language)===language(previous.Language));
   const same=matches.find(t=>t.Index===previous.Index&&t.Codec===previous.Codec&&t.IsForced===previous.IsForced);
@@ -200,6 +222,18 @@ function trackUrl(item,source,sid,audio,burn=-1){
   q.set('AllowAudioStreamCopy',String(!!sound&&/^aac$/i.test(sound.Codec)&&sound.Channels<=2));
   q.set('SegmentContainer','ts')
  }
+ // Remux can return a video-encoding URL for its default subtitle or audio
+ // selection. Reconcile it with the final tracks, including on a mid-film switch.
+ // Jellyfin's own HLS API and browser compatibility profiles stay independent.
+ const format=videoFormat(source);
+ if(onTV&&!item.disk&&format.hdr&&format.hevc&&burn<0){
+  for(const key of Array.from(q.keys())){
+   if(/^(VideoCodec|VideoBitrate|MaxWidth|MaxHeight|SubtitleMethod|SubtitleStreamIndex|AllowVideoStreamCopy|AudioStreamIndex|TranscodeReasons)$/i.test(key))q.delete(key)
+  }
+  q.set('VideoCodec','copy');q.set('AllowVideoStreamCopy','true');
+  const sound=(source.MediaStreams||[]).find(t=>t.Type==='Audio'&&t.Index===audio);
+  if(!q.has('AudioCodec')||sound&&!audioOK(sound))q.set('AudioCodec','aac')
+ }
  if(audio!=null)q.set('AudioStreamIndex',audio);
  q.set('SubtitleStreamIndex',burn);
  if(burn>=0){q.set('SubtitleMethod','Encode');if(!q.get('VideoCodec')||q.get('VideoCodec')==='copy')q.set('VideoCodec','h264')}
@@ -226,7 +260,7 @@ async function chooseTrack(p,index){
    const chosen=resolveTrack(source,requested,'Audio',info.config);
    if(requested&&(!chosen||language(chosen.Language)!==language(requested.Language)))throw Error('That audio language is unavailable on the returned stream.');
    const nextAudio=chosen&&chosen.Index;
-   const candidate=s&&resolveTrack(source,s,'Subtitle',info.config);
+   const candidate=s&&resolveTrack(source,s,'Subtitle',info.config,burn);
    const caption=candidate&&language(s.Language)===language(candidate.Language)?candidate:null;
    if(s&&!audio&&!caption)throw Error('That subtitle language is unavailable on the returned stream.');
    const nextBurn=!!caption&&!textSub(caption);
@@ -237,6 +271,7 @@ async function chooseTrack(p,index){
    clearSub(p);p.desiredSub=caption;p.audio=nextAudio;p.sub=nextBurn?caption.Index:-1;p.burn=nextBurn;
    p.source=source;p.streams=source.MediaStreams||[];p.sid=result.PlaySessionId||p.sid;
    p.method='Transcode';p.start=pos;attachVideo(p,url,true,!paused);
+   if(onTV&&nextBurn&&videoFormat(source).hdr)toast('Burned-in subtitles use SDR. Select a text track or Off to restore original video.');
    if(caption&&!nextBurn)await setCaption(p,caption)
    else if(s&&!caption)toast('Subtitles unavailable after switching audio.')
   }

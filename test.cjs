@@ -95,6 +95,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
     const replacement=json.MediaSources[0];
     replacement.Id='replacement';
     replacement.MediaStreams.forEach(t=>t.Index+=5);
+    // A prebuilt Remux URL can describe a previous burn-in selection.
+    replacement.TranscodingUrl='/videos/movie/master.m3u8?MediaSourceId=replacement&PlaySessionId=ps&VideoCodec=h264&AudioCodec=aac&SubtitleStreamIndex=9&SubtitleMethod=Encode&TranscodeReasons=SubtitleCodecNotSupported';
     json.MediaSources=[replacement]
    }
   }
@@ -219,6 +221,28 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await hover('.trackList [data-index="0"]');
  await key('ArrowUp');await key('Escape');await focused('#audio');assert.equal(await value('#audio'),'2');
  await key('ArrowDown');await focused('#sub');await key('ArrowLeft');await focused('.primaryPlay');
+ assert.deepEqual(await p.evaluate(()=>{
+  const item={Id:'fixture'},picture={Type:'Subtitle',DeliveryMethod:'Encode',Codec:'pgssub',Language:'eng',Index:3};
+  const english={Type:'Audio',Index:1,Language:'eng',Codec:'truehd'};
+  const hevc={Type:'Video',Codec:'hevc',BitDepth:10,VideoRangeType:'HDR10'};
+  const src={Id:'clip',MediaStreams:[hevc,english,picture],DefaultSubtitleStreamIndex:3,
+   TranscodingUrl:'/videos/fixture/master.m3u8?MediaSourceId=clip&VideoCodec=h264&AllowVideoStreamCopy=false&AudioCodec=copy&SubtitleStreamIndex=3&SubtitleMethod=Encode&MaxWidth=1920&VideoBitRate=16000000'};
+  const q=new URL(trackUrl(item,src,'sid',1)).searchParams;
+  const burn=new URL(trackUrl(item,src,'sid',1,3)).searchParams;
+  const pgsonly=resolveTrack(src,picture,'Subtitle',{});
+  const manual=resolveTrack(src,picture,'Subtitle',{},true);
+  src.MediaStreams.push({Type:'Subtitle',Index:4,Codec:'vtt',Language:'eng',DeliveryMethod:'External'});
+  const safe=resolveTrack(src,picture,'Subtitle',{});
+  const check=fields=>videoFormat({MediaStreams:[{Type:'Video',Codec:'hevc',...fields}]}).hdr;
+  const sdr={...src,MediaStreams:[{...hevc,VideoRangeType:'SDR'},english,picture]};
+  return [q.get('VideoCodec'),q.get('AudioCodec'),q.get('AudioStreamIndex'),q.get('SubtitleStreamIndex'),
+   q.has('SubtitleMethod')||q.has('MaxWidth')||q.has('VideoBitRate'),burn.get('VideoCodec'),burn.get('SubtitleMethod'),
+   !!pgsonly,manual.Index,safe.Index,burnLabel(src,picture).includes('HDR'),
+   check({BitDepth:10,Width:3840}),check({ColorTransfer:'smpte2084'}),check({ColorTransfer:'arib-std-b67'}),
+   check({VideoRangeType:'DOVIWithHDR10'}),resolveTrack(sdr,picture,'Subtitle',{}).Index,
+   new URL(trackUrl(item,sdr,'sid',1)).searchParams.get('VideoCodec')]
+ }),['copy','aac','1','-1',false,'h264','Encode',false,3,4,true,false,true,true,true,3,'h264']);
+ console.log('PASS: TV HDR video copy, TrueHD audio conversion, automatic text tracks and explicit image subtitles');
  await key('ArrowRight');await key('Enter');await p.waitForTimeout(220);
  assert.equal(await p.locator('#streamChecks .yes').count(),3);
  assert.equal(await p.textContent('#streamChecks h2'),'All 3 match');
@@ -299,6 +323,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   await p.waitForFunction(()=>document.querySelector('video').currentTime>0);
   await p.waitForFunction(()=>document.querySelector('track')?.readyState===2);
   assert(await p.locator('video').evaluate(v=>v.dataset.request.includes('master.m3u8')&&v.currentSrc.includes('AudioStreamIndex=7')&&v.currentSrc.includes('MediaSourceId=replacement')&&v.currentSrc.includes('VideoCodec=copy')));
+  assert.match(await p.textContent('#format'),/Video copy/);
+  assert(!await p.locator('video').evaluate(v=>/SubtitleMethod|TranscodeReasons/.test(v.dataset.request)));
   assert.equal(await p.locator('#captions:visible').textContent(),'Subtitle test');
   assert(await p.locator('#captions').evaluate(el=>{
    const s=getComputedStyle(el);

@@ -75,6 +75,12 @@ Next Up uses each server's queue. Episode pages include watched status, a link t
 - **Watch Together** — Start a video, open Connect in the player and choose Watch Together → Start a watch party. Guests can scan the QR code, open the invite link or use Connect → Watch Together and enter the code. Sign in to the corresponding server, select Watch along and choose a matching version if prompted. The host can switch between shared and host-only playback controls. Chat and reactions are available in the party panel. Leaving the host player ends the party.
 - Each participant must have access to the same item on the same server. Different edits can drift. Each screen gets its own media stream. Progress follows the signed-in accounts. The LAN relay forwards title, IDs, timing, control events, participant names and messages. Invites grant access, so share them only with trusted people. The relay has no public port or persistent store. Unpaired remote codes last five minutes, active sessions last at most twelve hours, and relay restarts end sessions.
 
+### HDR on LG TVs
+
+Jellybrid prefers Direct Play for compatible files. For HEVC HDR streams on Remux, it requests a copy of the original video when audio needs conversion or a different track. The TV controls distinguish Direct Play, HLS video copy and video conversion. These describe the requested route. Check the LG picture mode to confirm that the display entered HDR or Dolby Vision.
+
+For HDR, automatic subtitle selection prefers a matching delivered text track or native captions. Image tracks that require burning into the picture are labeled in the menu. Selecting one can cause SDR conversion. Choose a text track or Off to return to original video. A release name, 4K resolution or 10-bit color alone cannot confirm HDR output.
+
 ### Subtitles
 
 Open **Account → Subtitle settings**, or **Subtitles → Subtitle settings** during playback. Left and Right change the preview. The color, size, vertical position, background opacity, edge and weight are saved automatically for this profile on this TV. Choose Restore defaults to undo appearance changes.
