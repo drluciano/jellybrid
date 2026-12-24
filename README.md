@@ -73,7 +73,7 @@ Use **Enter fullscreen** in the browser navigation or player, then **Exit fullsc
 
 Home, Search, Library, Favorites and Connect stay in the same places throughout browsing. On LG and wide desktops, move Left to the side menu and Right to return to the content. Phones keep the five controls at the bottom. Back sits inside the page. The app honors the device’s reduced motion setting.
 
-On LG, each shelf has a View all button. Press Left at the first poster, then OK, or press the remote's yellow key (G on a keyboard) from a shelf. The grid shows seven posters per row. Press Up from its first row to select another library. Back returns to the shelf. Returning from a title preserves the selected poster.
+On LG, each shelf has a View all button. Press Left at the first poster, then OK, or press the remote's yellow key (G on a keyboard) from a shelf. The TV grid fits eight posters per row on a 1920 × 1080 app canvas and seven on a 1280 × 720 canvas. An outlined heart beside the title turns teal when saved. Press Up from its first row to select another library. Back returns to the shelf. Returning from a title preserves the selected poster.
 
 Use **Favorites** in the navigation menu for saved movies and shows. Press Up from Play, Resume or the season selector to reach the heart next to the title. OK toggles it on or off for the signed-in profile. The Favorites grid can show all saved titles, movies, or shows.
 

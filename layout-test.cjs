@@ -20,6 +20,22 @@ async function fixture(r){
  if(path.includes('PlaybackInfo'))json={MediaSources:media};
  return r.fulfill({json,headers})
 }
+async function checkShelfBorder(p){
+ await p.waitForTimeout(280);
+ const first=p.locator('#shelves .shelf:not([hidden])').first().locator('[data-n="0"]');
+ await first.waitFor();
+ const rect=await first.boundingBox();
+ for(const state of ['focus','pointer']){
+  if(state==='pointer')await p.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+  const edge=await first.evaluate(button=>{
+   const cover=button.querySelector('.cover'),shelf=button.closest('.shelf');
+   return {room:cover.getBoundingClientRect().left-shelf.getBoundingClientRect().left,
+    shadow:getComputedStyle(cover).boxShadow,pointed:button.classList.contains('pointed'),focused:button.matches(':focus')}
+  });
+  assert(edge.room>=5&&edge.shadow!=='none'&&(state==='pointer'?edge.pointed:edge.focused),JSON.stringify({state,edge}))
+ }
+ await p.mouse.move(1,1)
+}
 async function checkCloseButton(p,selector){
  const button=p.locator(selector);
  await button.waitFor();
@@ -124,6 +140,7 @@ async function check(p,name,selectors,center=[]){
   }
   const tv=await b.newPage({viewport:{width:1280,height:720},userAgent:'Mozilla/5.0 (Web0S; LG SmartTV)'});
   await tv.route('**/*',fixture);await tv.goto('http://127.0.0.1:8099/');await sign(tv);
+  await checkShelfBorder(tv);
   const rail=await tv.locator('header nav').elementHandle();
   const railBox=await rail.boundingBox();
   assert(railBox.x<1&&railBox.height>railBox.width);
@@ -133,6 +150,38 @@ async function check(p,name,selectors,center=[]){
   assert.deepEqual(await rail.boundingBox(),railBox);
   await tv.evaluate(()=>openConnect('party'));
   await checkCloseButton(tv,'#connection [data-do=close]');
+  const c1=await b.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:2,userAgent:'Mozilla/5.0 (Web0S; LG SmartTV) Chrome/79.0'});
+  await c1.route('**/*',fixture);await c1.goto('http://127.0.0.1:8099/');await sign(c1);
+  await checkShelfBorder(c1);
+  await c1.keyboard.press('ArrowDown');await c1.keyboard.press('ArrowDown');
+  await c1.waitForSelector('#row2 .poster:focus');
+  for(let i=0;i<10;i++)await c1.keyboard.press('ArrowRight');
+  for(let i=0;i<10;i++)await c1.keyboard.press('ArrowLeft');
+  await checkShelfBorder(c1);
+  await c1.click('header [data-action=library]');await c1.waitForSelector('#tiles .poster:focus');
+  await c1.keyboard.press('ArrowDown');await c1.waitForSelector('#tiles [data-n="8"]:focus');
+  await c1.keyboard.press('ArrowUp');await c1.waitForSelector('#tiles [data-n="0"]:focus');
+  await c1.keyboard.press('Enter');await c1.waitForSelector('.primaryPlay');
+  await c1.waitForTimeout(300);
+  await c1.evaluate(()=>document.fonts.ready);
+  const dimensions=await c1.evaluate(()=>{
+   const box=s=>document.querySelector(s).getBoundingClientRect();
+   const btn=document.querySelector('#favorite'),page=document.querySelector('.page');
+   const layout=()=>[box('h1').width,box('h1').height,box('#favorite').x,box('#favorite').width];
+   const first=layout();paintFavorite(btn,{UserData:{IsFavorite:true}});
+   const second=layout(),icon=box('#favorite svg'),heart=box('#favorite');
+   const gap=heart.left-box('.titleLine h1').right,back=box('.pageBack').top,brand=box('header .brand').bottom;
+   const extra=document.createElement('div');extra.style.height='120vh';page.appendChild(extra);
+   page.scrollTop=77;
+   const scroll=page.scrollTop,clipTop=box('.page').top;
+   focus(document.querySelector('.pageBack'));
+   return {first,second,gap,icon:icon.width,button:heart.width,back,brand,clipTop,scroll,
+    focused:box('.pageBack').top,saved:btn.getAttribute('aria-pressed'),text:btn.textContent}
+  });
+  assert.deepEqual(dimensions.first,dimensions.second);
+  assert(dimensions.gap>=10&&dimensions.icon<=26&&dimensions.button>=44&&dimensions.saved==='true'&&!dimensions.text);
+  assert(dimensions.back>dimensions.brand+12&&dimensions.clipTop>dimensions.brand&&dimensions.scroll===77&&dimensions.back===dimensions.focused);
+  console.log('PASS C1 grid, fixed title geometry, saved heart and logo clearance after scrolling');
   console.log(JSON.stringify(issues));if(!process.env.BASELINE)assert.deepEqual(issues,[])
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

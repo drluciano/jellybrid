@@ -180,7 +180,8 @@ body:not(.usingCursor) #hero .heroHeart:focus svg,#hero .heroHeart.pointed svg{s
 .tv #shelves .wide .cover{height:11.88vw}
 .tv #shelves .caption{font-size:1.18vw;margin-top:.5vw}
 .tv #shelves .count{display:none}
-.tv #shelves .shelf{overflow:hidden;margin-inline:-.55vw;padding-inline:.55vw}
+/* Reserve room for the 4px focus ring on both ends, including older LG browsers. */
+.tv #shelves .shelf{overflow:hidden;margin:0 -8px;padding:0 8px}
 .tv #app[data-screen=home] #hero{height:31vw}
 .tv #app[data-screen=home].resumeHome #hero{height:33.1vw}
 .tv #shelves .shelf:not(.wide) h2{margin-bottom:.9vw}

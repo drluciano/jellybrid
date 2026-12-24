@@ -24,7 +24,7 @@ async function api(path,body,disk=false,method){
   const t=await res.text();return t?JSON.parse(t):null;
  }finally{clearTimeout(timer)}
 }
-function focus(el){if(el){el.focus({preventScroll:true});if(el.closest('#tabs'))el.scrollIntoView({block:'nearest',inline:'nearest'});if(el.closest('.page')&&!onTV&&el.matches('button,input,select')&&!el.matches(':hover'))el.scrollIntoView({block:'nearest'});const page=el.closest('.page');if(page&&onTV){const b=el.getBoundingClientRect();if(b.bottom>innerHeight*.93||b.top<innerHeight*.11)page.scrollTop+=b.top-innerHeight*.42}}}
+function focus(el){if(el){el.focus({preventScroll:true});if(el.closest('#tabs'))el.scrollIntoView({block:'nearest',inline:'nearest'});if(el.closest('.page')&&!onTV&&el.matches('button,input,select')&&!el.matches(':hover'))el.scrollIntoView({block:'nearest'});const page=el.closest('.page');if(page&&onTV){const b=el.getBoundingClientRect();if(el.classList.contains('pageBack'))page.scrollTop=0;else if(b.bottom>innerHeight*.93||b.top<page.getBoundingClientRect().top+4)page.scrollTop+=b.top-innerHeight*.42}}}
 function viewAll(i){return '<button class="viewAll" data-action="grid:'+i+'" aria-label="View all '+escapeHTML(rows[i].name)+'">'+icon('right')+'</button>'}
 function image(x,type,w){return (x.disk?jellyHost:host)+'/Items/'+enc(x.Id)+'/Images/'+type+'?maxWidth='+w+'&quality=88&tag='+enc(type==='Primary'?(x.ImageTags||{}).Primary||'':(x.BackdropImageTags||[])[0]||'')}
 function runtime(ticks){
@@ -33,7 +33,7 @@ function runtime(ticks){
 }
 function facts(x){return [x.ProductionYear,x.OfficialRating,x.Type==='Series'?'Series':runtime(x.RunTimeTicks),x.CommunityRating?'★ '+Number(x.CommunityRating).toFixed(1):'',(x.Genres||[]).slice(0,2).join(' / ')].filter(Boolean).join('   ·   ')}
 function art(x){const el=$('#art');if(!el||el.dataset.item===itemKey(x))return;const img=new Image();img.className='backdrop';img.alt='';el.dataset.item=el.dataset.wanted=itemKey(x);
- img.onload=()=>{if(el.dataset.wanted===itemKey(x)&&el.isConnected){const old=el.lastChild;el.appendChild(img);if(old)setTimeout(()=>old.remove(),260)}};img.onerror=()=>{if(el.dataset.wanted===itemKey(x)){el.innerHTML='';delete el.dataset.item}};img.src=image(x.Type==='Episode'&&x.SeriesId&&!(x.BackdropImageTags||[]).length?{Id:x.SeriesId,disk:x.disk}:x,'Backdrop',onTV?1280:Math.min(1920,Math.max(800,innerWidth)))}
+ img.onload=()=>{if(el.dataset.wanted===itemKey(x)&&el.isConnected){const old=el.lastChild;el.appendChild(img);if(old)setTimeout(()=>old.remove(),260)}};img.onerror=()=>{if(el.dataset.wanted===itemKey(x)){el.innerHTML='';delete el.dataset.item}};img.src=image(x.Type==='Episode'&&x.SeriesId&&!(x.BackdropImageTags||[]).length?{Id:x.SeriesId,disk:x.disk}:x,'Backdrop',onTV?(compactTV?1600:1280):Math.min(1920,Math.max(800,innerWidth)))}
 const skeleton='<div class="bones" role="status" aria-label="Loading"><i></i><i></i><i></i></div>';
 const placeholders='<div class="ghosts" aria-hidden="true">'+('<i></i>'.repeat(7))+'</div>';
 function page(title,html,x){
@@ -156,17 +156,18 @@ function renderGrid(background=false){
  const tab=$('#tabs .picked');
  if(!r.items.length){tiles.innerHTML=r.complete?(r.favorites?'<p>Choose the heart on a movie or show to save it here.</p>':'<p>No titles in this library.</p>'):placeholders;focus(tab);return}
  if(tiles.querySelector('.ghosts'))tiles.innerHTML='';
- const start=Math.max(0,Math.min(Math.floor(r.pos/7),Math.ceil(r.items.length/7)-2));
+ const cols=columns(),pitch=compactTV?10.98:12.55,rowHeight=compactTV?33.25:37.5;
+ const start=Math.max(0,Math.min(Math.floor(r.pos/cols),Math.ceil(r.items.length/cols)-2));
  $('#gridCount').textContent=(r.pos+1)+' / '+r.total;
- for(const card of Array.from(tiles.children)){const y=Math.floor(+card.dataset.n/7);if(y<start-1||y>start+3)card.remove()}
- for(let n=Math.max(0,(start-1)*7);n<Math.min(r.items.length,(start+4)*7);n++){
+ for(const card of Array.from(tiles.children)){const y=Math.floor(+card.dataset.n/cols);if(y<start-1||y>start+3)card.remove()}
+ for(let n=Math.max(0,(start-1)*cols);n<Math.min(r.items.length,(start+4)*cols);n++){
   if(tiles.querySelector('[data-n="'+n+'"]'))continue;
   const card=poster(r.items[n],r.favorites?-1:row,n);if(r.favorites)card.dataset.action='favoriteCard:'+n;
-  card.style.left=12.55*(n%7)+'vw';card.style.top=Math.floor(n/7)*37.5+'vh';tiles.appendChild(card)
+  card.style.left=pitch*(n%cols)+'vw';card.style.top=Math.floor(n/cols)*rowHeight+'vh';tiles.appendChild(card)
  }
- tiles.style.transform='translate3d(0,'+(-37.5*start)+'vh,0)';
+ tiles.style.transform='translate3d(0,'+(-rowHeight*start)+'vh,0)';
  if(!background||!document.activeElement.closest('header,#tabs'))focus(tiles.querySelector('[data-n="'+r.pos+'"]'));
- if(r.pos+21>=r.items.length&&!r.loading&&!r.complete)load(r).then(()=>{if(screen==='grid'&&gridRow()===r)renderGrid(true)}).catch(()=>toast('Unable to load the next page.'))
+ if(r.pos+3*cols>=r.items.length&&!r.loading&&!r.complete)load(r).then(()=>{if(screen==='grid'&&gridRow()===r)renderGrid(true)}).catch(()=>toast('Unable to load the next page.'))
 }
 function renderRows(background=false){
  if(rows[row]&&!rows[row].items.length){
@@ -192,8 +193,8 @@ function renderRows(background=false){
   const heading=section.querySelector('h2');
   if(!heading.firstChild)heading.innerHTML=escapeHTML(rr.name)+viewAll(i)+'<span class="count"></span>';
   heading.querySelector('.count').textContent=rr.items.length?(rr.pos+1)+' / '+rr.total:'';
-  const wide=wideRow(rr),step=wide?22.12:12.64;
-  const rail=section.lastChild, offset=Math.max(0,Math.min(rr.pos-(wide?1:2),rr.items.length-(wide?4:7)));
+  const wide=wideRow(rr),visible=wide?(compactTV?5:4):columns(),step=88.48/visible;
+  const rail=section.lastChild, offset=Math.max(0,Math.min(rr.pos-(wide?1:2),rr.items.length-visible));
   rail.style.transform='translate3d('+(-step*offset)+'vw,0,0)';
   for(const card of Array.from(rail.children)){const n=Number(card.dataset.n);if(n<offset-4||n>offset+10)card.remove()}
   for(let j=Math.max(0,offset-4);j<Math.min(rr.items.length,offset+11);j++){

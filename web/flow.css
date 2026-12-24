@@ -139,3 +139,58 @@ body:not(.usingCursor) #surface #tabs button:focus,#surface #tabs button.pointed
 #picker .streamHeading h2{margin:0 .5rem}
 #app #picker .streamHeading [data-close]{width:44px;height:44px;border-radius:50%;margin:0}
 #app #picker .streamHeading [data-close] svg{margin:0;width:1.1em;height:1.1em;stroke:currentColor;stroke-width:1.6;fill:none}
+
+/* A scrolling page must never pass behind the fixed webOS wordmark.
+   Reserve the header outside the scrollport, including on older TV engines. */
+.tv #app[data-screen=page] #surface{padding-top:calc(4vh + 4.4vw)}
+.tv #app #surface .page{padding-top:.35rem;scroll-padding-top:.35rem;overflow-x:hidden}
+.tv #app #surface .collection{padding-top:calc(4vh + 4.4vw + .35rem)}
+.tv #app #surface .pageBack{gap:0;min-height:44px}
+.tv #app #surface .pageBack svg{margin-right:.42rem}
+.tv #app #surface .titleLine{gap:0}
+.tv #app #surface .titleLine h1{display:block;overflow:visible;overflow-wrap:anywhere}
+.tv #app #surface .titleLine #favorite{
+ width:2.45rem;height:2.45rem;min-width:44px;min-height:44px;margin-left:.55rem;
+ display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%;
+ background:transparent;color:#ddd;box-shadow:none
+}
+.tv #app #surface .titleLine #favorite svg{
+ width:1.08rem;height:1.08rem;flex:none;margin:0;stroke:currentColor;stroke-width:1.6;
+ stroke-linecap:round;stroke-linejoin:round;fill:none
+}
+.tv #app #surface .titleLine #favorite[aria-pressed=true]{color:var(--mint)}
+.tv #app #surface .titleLine #favorite[aria-pressed=true] svg{fill:currentColor}
+.tv body:not(.usingCursor) #app #surface .titleLine #favorite:focus,
+.tv #app #surface .titleLine #favorite.pointed{background:#101918;box-shadow:inset 0 0 0 2px var(--mint)}
+
+/* Full HD TV canvas. Leave native video and the user's subtitle scale alone. */
+html.compactTV{font-size:1.2vw}
+.compactTV #app[data-screen] header .brand{font-size:1.05vw;left:3.06vw}
+.compactTV #app[data-screen] header .navButton{font-size:1.22vw;width:3vw;height:3vw}
+.compactTV #app[data-screen] header nav{height:39vh}
+.compactTV #app[data-screen] header>.navButton:last-child{width:2.5vw;height:2.5vw}
+.compactTV #app #surface .page h1,.compactTV #app #hero h1{font-size:2.44vw}
+.compactTV #app #surface .titleLine h1.shortTitle,.compactTV #app #hero h1.shortTitle{font-size:2.2vw;letter-spacing:.58em}
+.compactTV #app #hero h1.longTitle{font-size:1.94vw}
+.compactTV #app #surface .page .facts,.compactTV #app #hero .facts{font-size:1.1vw}
+.compactTV #app #surface .page .desc,.compactTV #app #hero .desc{font-size:1.16vw}
+.compactTV #app #surface .page .desc{max-width:43vw}
+.compactTV #app #surface .watch{max-width:75vw}
+.compactTV #app #surface .watchActions{flex-basis:21vw;margin-right:2.2vw}
+.compactTV #app #surface .page .choices{max-width:75vw}
+.compactTV #app #surface #tabs button{font-size:.87rem;margin-right:.25rem}
+.compactTV #app #surface #tiles .poster{width:9.72vw}
+.compactTV #app #surface #tiles .cover{height:14.58vw}
+.compactTV #app #surface #tiles .caption{font-size:1.03vw}
+.compactTV #app[data-screen=home] #hero{height:26.75vw;font-size:1.08vw;padding-top:4.8vw}
+.compactTV #app[data-screen=home].resumeHome #hero{height:28vw}
+.compactTV #app #hero .heroActions{margin-top:1.5em}
+.compactTV #app #hero .heroActions button{min-width:2.45vw}
+.compactTV #app #shelves h2{font-size:1.55vw;height:2.24vw;margin-bottom:.85vw}
+.compactTV #app #shelves .shelf{height:40vh}
+.compactTV #app #shelves .wide{height:33vh}
+.compactTV #app #shelves .cover{height:15.09vw}
+.compactTV #app #shelves .wide .cover{height:9.39vw}
+.compactTV #app #shelves .caption{font-size:1.03vw}
+.compactTV #app #shelves .wide .caption{font-size:1.15vw}
+.compactTV #app #shelves .wide .cardMeta{font-size:1vw}

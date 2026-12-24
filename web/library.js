@@ -223,7 +223,7 @@ function paintFavorite(button,x){
  const saved=savedFavorite(x);
  button.setAttribute('aria-pressed',String(saved));
  button.setAttribute('aria-label',saved?'Remove from Favorites':'Add to Favorites');
- button.innerHTML=button.classList.contains('heroHeart')?icon('favorites'):heartIcon+(saved?'Saved':'Favorite')
+ button.innerHTML=onTV||button.classList.contains('heroHeart')?icon('favorites'):heartIcon+(saved?'Saved':'Favorite')
 }
 function favoriteControl(x){
  if(!['Movie','Series'].includes(x.Type))return;

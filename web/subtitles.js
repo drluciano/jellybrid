@@ -92,7 +92,9 @@ function captionStyle(){
 function applyCaptionStyle(root,s){
  const set=(name,value)=>root.style.setProperty('--sub-'+name,value);
  set('color',({White:'#fff',Yellow:'#ffe34d',Cyan:'#75faff',Green:'#84ff94',Pink:'#ffaddc',Black:'#000'})[s.color]);
- set('size',1.64*parseInt(s.size,10)/100+'rem');
+ // TV captions retain their original size independently of the app's menu density.
+ const size=1.64*parseInt(s.size,10)/100;
+ set('size',onTV?size*1.45+'vw':size+'rem');
  set('background','rgba(0,0,0,'+({None:0,'25%':.25,'50%':.5,'82%':.82,Solid:1})[s.background]+')');
  set('weight',s.weight==='Bold'?700:400);
  set('bottom',({Bottom:'7%',Raised:'14%',High:'23%',Top:'auto'})[s.position]);

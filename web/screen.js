@@ -3,6 +3,9 @@
 // Only the TV uses a fixed viewport and moves focus for each wheel detent.
 const onTV=/Web0S|WebOS|NetCast|SmartTV/i.test(navigator.userAgent);
 document.documentElement.classList.add(onTV?'tv':'web');
+// webOS exposes a fixed graphics viewport for the lifetime of the app.
+const compactTV=onTV&&innerWidth>=1600&&innerHeight>=900;
+if(compactTV)document.documentElement.classList.add('compactTV');
 Object.assign(symbols,{
  advance:'<path d="m5 5 11 7-11 7ZM19 5v14"/>'
 });
@@ -127,7 +130,7 @@ function scrollRail(i,dir){
  rail.scrollBy({left:rail.clientWidth*.82*(dir==='left'?-1:1),behavior:reducedMotion.matches?'auto':'smooth'})
 }
 function columns(){
- if(onTV)return 7;
+ if(onTV)return compactTV?8:7;
  const tiles=$('#tiles');
  return tiles?Math.max(1,getComputedStyle(tiles).gridTemplateColumns.split(' ').length):1
 }
