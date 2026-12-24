@@ -369,7 +369,7 @@ function versionNotice(previous,source){
  notice.textContent='Previous version unavailable ('+previous+'). Review this replacement before playing ('+releaseSummary(source)+').';
  $('.watch').before(notice)
 }
-async function detail(x,season,sourceId,position=0,exact=false,quick=false,failedSource=null){
+async function detail(x,season,sourceId,position=0,exact=false,quick=false,failedSource=null,prepared=null){
  if(!exact&&!versions.has(x))x=chooseLibraryItem(x);
  current=x;info=null;
  const e=page(caption(x),'<div id="detail" class="facts">'+escapeHTML(facts(x))+'</div><p class="desc">'+escapeHTML(x.Overview)+'</p><div id="options" tabindex="-1" aria-label="Playback options">'+skeleton+'</div>',x);
@@ -393,8 +393,8 @@ async function detail(x,season,sourceId,position=0,exact=false,quick=false,faile
    if(e===epoch&&season&&document.activeElement===select)focus($('.choices').children[position]);
    return
   }
-  const preferences=api('/Users/Me',undefined,x.disk).then(user=>user.Configuration||{}).catch(()=>({}));
-  const result=await titleSources(x);
+  const preferences=prepared?prepared.config:api('/Users/Me',undefined,x.disk).then(user=>user.Configuration||{}).catch(()=>({}));
+  const result=prepared?prepared.listing:await titleSources(x);
   if(e!==epoch)return;
   const sources=result.sources;
   if(!sources.length)throw Error(x.disk?'Jellyfin could not open this file.':'No streams available for this title.');
@@ -710,9 +710,9 @@ function stopPlayer(moving=false,continuingSession=false){
  if(ended)p.item.UserData.Played=true;
  if(!moving){playbackHistory(false);returning=true;endParty();return detail(p.item,undefined,p.source.Id,0,true,false,p.failed?p.source:null)}
 }
-async function play(resume,retry=null){
+async function play(resume,retry=null,continuing=false){
  if(!info||loading)return;loading=true;
- if($('.primaryPlay[data-action=streams]')){loading=false;browseSources();return}
+ if(!continuing&&$('.primaryPlay[data-action=streams]')){loading=false;browseSources();return}
  const e=epoch,s=retry?retry.source:info.sources[info.index];
  const audio=retry?retry.audio:$('#audio')?Number($('#audio').value):undefined;
  const sub=retry?retry.sub:$('#sub')?Number($('#sub').value):-1;
@@ -723,6 +723,7 @@ async function play(resume,retry=null){
  try{
   const waiting=document.createElement('div');
   waiting.id='opening';waiting.setAttribute('role','status');
+  if(continuing)waiting.className='openingNext';
   waiting.innerHTML=activity(current.disk?'Opening local file':'Opening stream');if(!retry)app.appendChild(waiting);
   const result=await playbackInfo(current,{MediaSourceId:s.Id,AudioStreamIndex:audio,SubtitleStreamIndex:requestedBurn?sub:-1,DeviceProfile:profile(),MaxStreamingBitrate:120000000,EnableDirectPlay:true,EnableDirectStream:true,EnableTranscoding:true,IsPlayback:true});
   if(e!==epoch)return;
@@ -740,7 +741,8 @@ async function play(resume,retry=null){
   const streams=source.MediaStreams||[];
   const chosen=resolveTrack(source,(s.MediaStreams||[]).find(t=>t.Type==='Audio'&&t.Index===audio),'Audio',info.config);
   const index=chosen&&chosen.Index;
-  const captionsOff=retry?!selected&&!retry.autoTV:!!$('#sub')&&sub===-1&&info.explicitSubtitle;
+  const captionsOff=retry?!selected&&!retry.autoTV:
+   (!!$('#sub')&&sub===-1&&info.explicitSubtitle)||(continuing&&!selected&&info.config.SubtitleMode==='None');
   const captionTrack=captionsOff||selected&&selected.native?null:selected&&selected.online?selected:resolveTrack(source,selected,'Subtitle',info.config,manualBurn);
   const burn=!!captionTrack&&!textSub(captionTrack);
   const audioTracks=streams.filter(t=>t.Type==='Audio');
@@ -989,7 +991,7 @@ document.addEventListener('keydown',e=>{
  const k=e.keyCode,el=document.activeElement;
  if(!onTV&&k===27&&fullscreenActive()){e.preventDefault();toggleFullscreen();return}
  if($('#connection'))return;
- const dialog=$('#subtitleEditor')||$('#streams')||$('#trackDialog')||$('#playFailure')||$('#picker:not([hidden])');
+ const dialog=$('#subtitleEditor')||$('#streams')||$('#trackDialog')||$('#playFailure')||$('#picker:not([hidden])')||$('#episodePrompt.upNext:not([hidden])');
  if(k===9&&dialog){e.preventDefault();cycleFocus(dialog,e.shiftKey);return}
  if($('#subtitleEditor')){e.preventDefault();subtitleKey(k,e.repeat);return}
  if($('#streams')){e.preventDefault();streamKey(k);return}

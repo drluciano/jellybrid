@@ -156,18 +156,61 @@ function skipPart(p,m){
  p.video.currentTime=Math.min(durationOf(p),m.end);
  report(p,'/Progress');promptEpisode(p);controls()
 }
+// Resolve metadata while the viewer decides. No next-episode video or
+// playback session is opened until Play next or countdown expiry.
+function prepareEpisode(p){
+ if(!p.preparing){
+  const next=p.next;
+  const config=api('/Users/Me',undefined,next.disk).then(user=>user.Configuration||{}).catch(()=>({}));
+  p.preparing=Promise.all([titleSources(next),config]).then(([listing,config])=>({listing,config})).catch(()=>null)
+ }
+ return p.preparing
+}
+function continuationIndex(previous,sources,config){
+ const quality=streamLabel(previous,0).quality,format=videoFormat(previous);
+ let index=0,best=-Infinity;
+ // Prefer a known language match, then the same picture format. Keep
+ // the provider's order when several releases match equally well.
+ sources.forEach((s,i)=>{
+  const label=streamLabel(s,i),video=videoFormat(s);
+  const checks=filterChecks(s,label.quality,quality,config);
+  const score=(checks[1].ok===false?-100:checks[1].ok?16:0)+
+   (quality!=='Other'&&quality===label.quality?40:0)+
+   (format.range&&format.range===video.range?12:0)+
+   (format.hevc&&video.hevc?4:0)+(checks[2]&&checks[2].ok?6:0)+
+   (provider(previous)&&provider(previous)===provider(s)?1:0);
+  if(score>best){best=score;index=i}
+ });
+ return index
+}
 async function advanceEpisode(p,auto){
- if(player!==p||!p.next||p.advancing||isGuest())return;
- p.advancing=true;
+ if(player!==p||!p.next||p.advancing||isGuest()||p.failed)return;
+ p.advancing=true;clearInterval(p.countdown);
  const next=p.next;
+ if(p.counting)$('#playNext').textContent='Opening…';
+ else{p.video.pause();$('#spinner').hidden=false}
+ const prepared=await prepareEpisode(p);
+ if(player!==p||p.failed||isGuest())return;
+ const audio=p.streams.find(t=>t.Type==='Audio'&&t.Index===p.audio);
+ const off=!p.desiredSub&&!p.autoTV;
+ if(prepared&&auto){
+  if(audio&&audio.Language&&language(audio.Language)!=='und')prepared.config.AudioLanguagePreference=audio.Language;
+  if(off)prepared.config.SubtitleMode='None';
+  else if(p.desiredSub&&p.desiredSub.Language)prepared.config.SubtitleLanguagePreference=p.desiredSub.Language
+ }
  stopPlayer(true);
- const open=detail(next),stamp=epoch;
+ const open=detail(next,undefined,undefined,0,true,false,null,prepared),stamp=epoch;
  await open;
  if(epoch!==stamp||!info||current!==next)return;
- if(!next.disk&&useDisk()){browseSources();return}
- if(auto&&autoplayEnabled()&&info.sources.length&&(!next.disk||info.sources.length===1)){
-  play(progressOf(next).ticks>0)
+ if(!auto||$('.versionNotice')){
+  if(!next.disk||info.sources.length>1)browseSources();
+  return
  }
+ if(!info.previous){
+  info.index=continuationIndex(p.source,info.sources,info.config);
+  tracks()
+ }
+ await play(progressOf(next).ticks>0,null,true)
 }
 function resumeCountdown(p){
  if(!p||player!==p||!p.pendingNext||p.menu||$('#connection,#subtitleEditor')||p.failed)return;
@@ -178,23 +221,36 @@ async function episodeEnded(p){
  if(isGuest())return;
  if(p.item.Type!=='Episode')return stopPlayer();
  await p.nextReady;
- if(player!==p||isGuest()||p.failed||p.counting)return;
+ if(player!==p||isGuest()||p.failed||p.counting||p.advancing)return;
  if(p.menu||$('#connection,#subtitleEditor')){p.pendingNext=true;return}
  if(!p.next||!autoplayEnabled()){stopPlayer();return}
- const box=$('#episodePrompt'),choice=!p.next.disk&&useDisk();
- p.counting=true;
- box.hidden=false;box.innerHTML='<button id="playNext"></button><button id="cancelNext">Cancel</button>';
- let seconds=8;
- const tick=()=>{$('#playNext').textContent=(choice?'Choose stream':'Next')+' · '+caption(p.next)+' ('+seconds+'s)'};
+ if(p.videoOnly&&p.video.webkitExitFullscreen){
+  try{p.video.webkitExitFullscreen()}catch(_){}
+ }
+ const box=$('#episodePrompt');
+ p.counting=true;p.prompt=null;
+ $('#hud').hidden=true;
+ prepareEpisode(p);
+ box.hidden=false;box.classList.add('upNext');
+ box.innerHTML='<div class="nextTitle"><span class="eyebrow">Up next</span><strong>'+escapeHTML(caption(p.next))+'</strong></div>'+
+  '<div class="nextActions"><button id="playNext"></button>'+(!p.next.disk?'<button id="chooseNext">Choose stream</button>':'')+
+  '<button id="cancelNext">Cancel</button></div><div class="nextProgress" aria-hidden="true"></div>';
+ const duration=8;
+ let seconds=duration;
+ const tick=()=>{
+  $('#playNext').textContent='Play next · '+seconds+'s';
+  box.querySelector('.nextProgress').style.transform='scaleX('+seconds/duration+')'
+ };
  tick();go(p,'playNext');
  box.onclick=e=>{
   e.stopPropagation();
   if(e.target.id==='cancelNext')stopPlayer();
-  else if(e.target.id==='playNext')advanceEpisode(p,true)
+  else if(e.target.id==='playNext')advanceEpisode(p,true);
+  else if(e.target.id==='chooseNext')advanceEpisode(p,false)
  };
  p.countdown=setInterval(()=>{
   if(player!==p)return clearInterval(p.countdown);
-  if($('#connection,#subtitleEditor')||p.menu){seconds=8;tick();return}
+  if($('#connection,#subtitleEditor')||p.menu){seconds=duration;tick();return}
   if(--seconds>0)tick();else advanceEpisode(p,true)
  },1000)
 }

@@ -101,7 +101,7 @@ During playback OK pauses or resumes. Left and Right preview a seek in ten-secon
 
 ### Watching shows
 
-Next Up uses each server's queue. Episode pages include watched status, a link to the season and an autoplay switch saved for that browser or TV profile. Autoplay waits eight seconds at the end. Cancel to stop. A missing local episode in Both mode opens the stream picker. In the player, use the next episode icon at the top or press Up to reach a displayed intro skip button. Intro, recap and credit prompts depend on media segments or labeled chapter boundaries for the selected episode.
+Next Up uses each server's queue. Episode pages include watched status, a link to the season and an autoplay switch saved for that browser or TV profile. Autoplay gives you eight seconds after the episode ends. Choose **Play next** to start immediately, **Choose stream** to pick a different release for a streaming episode, or **Cancel** to stop. During the countdown Jellybrid checks the next episode’s available sources. It prefers local files in the season, then uses Remux for streaming-only episodes. It favors the current language and picture quality and uses provider order to break ties. Opening a streaming-only episode manually in Both mode still lets you choose a stream. In the player, use the next episode icon at the top or press Up to reach a displayed intro skip button. Intro, recap and credit prompts depend on media segments or labeled chapter boundaries for the selected episode.
 
 ### Connect
 

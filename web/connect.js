@@ -237,7 +237,7 @@ async function joinTitle(link,manual=false){
   await opening;
   if(links.party!==link||epoch!==stamp)return;
   if(!info)throw Error();
-  if(info.sources.length>1&&info.sources[info.index].Id!==state.source||!state.disk&&useDisk()&&x.Type==='Episode'){
+  if(info.sources[info.index].Id!==state.source&&(info.sources.length>1||!state.disk&&useDisk()&&x.Type==='Episode')){
    browseSources();toast('Choose a matching version, then press Play to sync.');return
   }
   await play(false)

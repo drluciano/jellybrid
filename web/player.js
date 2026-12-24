@@ -388,7 +388,8 @@ function playerKey(p,k){
  controls();
  if(p.counting){
   if([461,27,8,413].includes(k))stopPlayer();
-  else if(k===13)active.click();else if(k===37||k===39)go(p,k===37?'playNext':'cancelNext');
+  else if(k===13&&active.closest('#episodePrompt'))active.click();
+  else if(k>=37&&k<=40)cycleFocus($('#episodePrompt'),k===37||k===38);
   return
  }
  if(!p.menu&&p.preview==null&&p.prompt&&k===38&&!p.nav){go(p,'skipPart');return}

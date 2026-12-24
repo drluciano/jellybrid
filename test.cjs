@@ -626,6 +626,40 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  fileUnavailable=false;
  await key('ArrowRight');await key('ArrowLeft');await key('Enter');await p.waitForSelector('#source.diskFile');
  assert.equal(await p.evaluate(()=>current.Id),'diskepisode');
+ assert.deepEqual(await p.evaluate(()=>{
+  const source=(name,lang)=>({Name:name,MediaStreams:[{Type:'Audio',Language:lang,Codec:'aac'}]});
+  const prior=source('1080p WEB-DL','eng');
+  return [continuationIndex(prior,[source('4K UHD','eng'),source('1080p WEB-DL','eng')],{}),
+   continuationIndex(prior,[source('1080p WEB-DL','rus'),source('4K UHD','eng')],{}),
+   continuationIndex(prior,[source('1080p','eng'),source('1080p','eng')],{})]
+ }),[1,1,0]);
+ if(fs.existsSync('dist/clip.mp4')){
+  const finish=async()=>{
+   await p.click('.primaryPlay');await p.waitForFunction(()=>player&&player.next&&player.video.currentTime>0);
+   await p.evaluate(()=>{player.video.currentTime=player.video.duration-.2})
+  };
+  await p.click('.autoPref');await finish();await p.waitForSelector('#source.diskFile');
+  assert.equal(await p.locator('#playNext').count(),0);assert.equal(await p.evaluate(()=>current.Id),'diskepisode');
+  await p.click('.autoPref');await finish();await p.waitForSelector('#playNext:focus');
+  await key('ArrowRight');await focused('#chooseNext');await key('ArrowRight');await focused('#cancelNext');
+  await key('Enter');await p.waitForSelector('#source.diskFile');
+  assert.equal(await p.evaluate(()=>current.Id),'diskepisode');
+  await finish();await p.waitForSelector('#chooseNext');await p.click('#chooseNext');await p.waitForSelector('#streams');
+  assert.equal(await p.evaluate(()=>current.Id),'stream-episode');
+  await key('Escape');await key('Escape');await p.waitForSelector('.choice:focus');await p.click('.episode');await p.waitForSelector('#source.diskFile');
+  const count=()=>network.filter(x=>x.path==='/Items/stream-episode/PlaybackInfo').length;
+  const initial=count();
+  await finish();await p.waitForSelector('#playNext:focus');
+  await p.waitForTimeout(350);await p.screenshot({path:'dist/next-episode.png'});
+  assert.match(await p.textContent('#playNext'),/Play next.*[78]s/);
+  assert.equal(count(),initial+1);
+  await p.waitForFunction(()=>player&&player.item.Id==='stream-episode'&&player.video.currentTime>0,null,{timeout:15000});
+  assert.equal(count(),initial+2);
+  assert.equal(await p.locator('#streams').count(),0);
+  await key('Escape');await p.waitForSelector('.primaryPlay');
+  await p.evaluate(()=>pendingStop);stopped=0;
+  console.log('PASS: autoplay off, cancel, manual stream override and timed local-to-Remux continuation without a picker')
+ }
  await key('Escape');await p.waitForSelector('.choice:focus');await key('ArrowDown');await key('Enter');
  await p.waitForSelector('.primaryPlay:focus');assert.equal(await p.textContent('.primaryPlay'),'Choose stream');
  assert.equal(await p.locator('#sourceMode').count(),0);
