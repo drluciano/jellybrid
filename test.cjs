@@ -19,7 +19,8 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  let progress=false,stopped=0,checks=[],holdCheck,holdPlay,removals=[],noSources=false;
  const favorites=new Set();
  let failSave=false;
- let checkLibrary=false,fileUnavailable=false;
+ let checkLibrary=false,fileUnavailable=false,download;
+ const release='2'.repeat(32);
  const localId='11111111111111111111111111111111',sourceRequests=[],network=[],localHearts=new Set();
  // Reproduce the ratio of a partial listing to full dialogue, without using
  // any real subtitles. Keep the first two minutes free for timing checks.
@@ -31,6 +32,16 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  const partialText='WEBVTT'+tail(60,105),fullText='WEBVTT\n\n00:00:00.000 --> 00:01:12.050\nSubtitle test\n\n00:01:12.050 --> 00:01:12.900\nNext line\n\n00:01:12.500 --> 00:01:13.000\nOverlap\n\n00:01:13.000 --> 00:01:55.000\nSubtitle test'+tail(1861,4);
  await p.route('**/*',async r=>{
   const url=new URL(r.request().url()),path=url.pathname;
+  if(url.origin==='http://test.local'&&path==='/downloads'){
+   const req=r.request(),data=req.postDataJSON();
+   assert.equal(req.headers()['x-jellyfin-token'],'jf-token');assert.equal(req.headers()['x-remux-token'],'mock');
+   if(data.action==='add'){
+    assert.deepEqual(data,{action:'add',itemId:'movie',releaseId:release});
+    download={title:'Winter Tide (2026)',id:'job',quality:'2160p',status:'downloading',bytes:2e9,total:8e9,speed:50e6}
+   }
+   if(data.action==='cancel'){assert.equal(data.id,'job');download.status='cancelled';download.message='Download cancelled.'}
+   return r.fulfill({json:{jobs:download?[download]:[]}})
+  }
   if(url.origin==='http://test.local')return r.fulfill({path:'web/'+(path==='/'?'index.html':path.slice(1))});
   let json={};const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'*','Access-Control-Allow-Headers':'*'};
   if(r.request().method()==='OPTIONS')return r.fulfill({headers,status:204});
@@ -96,6 +107,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
     }
    }
    for(let i=1;i<=26;i++)json.MediaSources.push({Id:'source'+i,Name:'🔥 '+(i>18?'1080p':'4K UHD')+' 🎬 Winter Tide (2026) 🎥 '+(i<4?'BluRay REMUX':'WEB-DL')+' 📺 '+(i%2?'DV | HDR10':'HDR10+')+' | 10bit HEVC DD+ | Atmos 5.1 📦 '+(72-i*2)+'.6 GB 📊 '+(68-i*2)+'.8 Mbps StremThru Ready (AD) Comet'});
+   json.MediaSources[1].Path='/remux/'+release+'/Winter.Tide.2026';
    json.MediaSources[0].Name=json.MediaSources[1].Name.replace('70.6','71.6').replace('66.8','67.8').replace('Comet','Torrentio')
    json.MediaSources[2].MediaStreams=[{Type:'Audio',Language:'rus',Codec:'ac3',Index:1},{Type:'Data',Language:'eng',Codec:'srt',Index:2}];
    json.MediaSources[1].Remux={Source:'filename_guess'};
@@ -486,10 +498,14 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  }
  await p.click('[data-action=search]');await p.fill('#find input','winter');await key('Enter');await p.waitForSelector('.choice');
  await audit('10-search');
- await wheel(120,'[data-action="item:1"]');await wheel(-120,'[data-action="item:0"]');
- await key('ArrowDown');await key('ArrowDown');await focused('[data-action="item:2"]');await key('Enter');
+ assert.match(await p.textContent('#results .resultMeta'),/2026.*Movie/);
+ assert.equal(await p.textContent('#results .resultSource'),'Stream');
+ await p.waitForSelector('#results .cover:not(.pending) img');
+ await p.screenshot({path:'dist/search-posters.png'});
+ await wheel(120,'[data-action="item:6"]');await wheel(-120,'[data-action="item:0"]');
+ await key('ArrowRight');await key('ArrowRight');await focused('[data-action="item:2"]');await key('Enter');
  await p.waitForSelector('.primaryPlay:focus');await key('ArrowUp');await key('ArrowUp');await key('Enter');
- await p.waitForSelector('[data-action="item:2"]:focus');await key('ArrowUp');await key('ArrowUp');await key('ArrowUp');await focused('#find input');
+ await p.waitForSelector('[data-action="item:2"]:focus');await key('ArrowUp');await focused('#find input');
  await key('ArrowDown');await focused('[data-action="item:0"]');
  await key('Enter');await p.waitForSelector('.primaryPlay:focus');
  await p.evaluate(()=>{
@@ -548,12 +564,26 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await p.click('header [data-action=home]');await p.waitForSelector('#row1 .poster:focus');await key('ArrowUp');await focused('#row0 .poster');await key('Enter');
  await p.waitForSelector('#source.diskFile');
  assert.equal(await p.evaluate(()=>current.Id),'diskmovie');
+ await p.evaluate(()=>window.JELLYBRID_SERVERS.downloads=true);
+ assert.equal(await p.locator('.saveRelease').count(),0);
  await p.screenshot({path:'dist/source-local.png'});
  await p.click('[data-action="version:stream"]');await p.waitForSelector('button#source');
  assert.equal(await p.evaluate(()=>current.Id),'movie');
  await p.screenshot({path:'dist/source-stream.png'});
  await p.click('button#source');await key('ArrowDown');await key('Enter');
  const selected=await p.textContent('#source small');
+ await p.click('.saveRelease');await p.waitForSelector('[data-confirm]:focus');
+ assert.match(await p.textContent('.downloadRelease'),/Winter.Tide.2026/);assert(!download);
+ await p.waitForTimeout(300);
+ await p.screenshot({path:'dist/download-release.png'});
+ await key('Enter');await p.waitForSelector('.downloadJob progress');
+ assert.match(await p.textContent('.downloadJob'),/25%.*50.0 MB\/s.*02:00 left/);
+ await p.screenshot({path:'dist/download-progress.png'});
+ await key('Escape');await focused('.saveRelease');
+ await p.click('header [data-action=account]');await p.click('[data-action=downloads]');
+ await p.waitForSelector('.downloadJob progress');await key('ArrowDown');await focused('[data-op=cancel]');await key('Enter');
+ await focused('[data-list]');await key('ArrowDown');await key('Enter');await p.waitForSelector('.downloadJob.cancelled');
+ await key('Escape');await key('Escape');await p.waitForSelector('button#source');
  await p.click('[data-action="version:local"]');await p.waitForSelector('#source.diskFile');
  await p.click('[data-action="version:stream"]');await p.waitForSelector('button#source');
  assert.equal(await p.textContent('#source small'),selected);

@@ -47,7 +47,23 @@ In **Both** mode, open a movie or episode and use **Local / Stream** above the f
 
 Jellybrid prefers local files for new starts. Continue Watching opens the source that saved your position. Each server keeps its own progress. Switching sources refreshes the available audio and subtitle tracks and leaves your library setup unchanged.
 
+## Optional downloads to your library
+
+The base stack has no library write access. To enable downloads, set the four `DOWNLOAD_*` server and folder values in `.env` following `.env.example`. Use origins reachable from inside Docker and the existing movie and TV directories indexed by Jellyfin. Mount the storage before starting the stack. The worker runs as UID 1000 and needs write access and hard link support in each directory. Keep your media servers' read-only mounts. Use both Compose files for startup and updates.
+
+```sh
+docker compose -f compose.yaml -f compose.downloads.yaml up -d --build --wait
+```
+
+Choose **Both** and sign in with a Jellyfin administrator and a Remux account allowed to download. On a movie or individual episode, select **Stream** if a local version exists, choose a release, then select **Download to library** and confirm its details. The worker requests the original file from Remux. Playback quality, subtitle appearance and audio selections do not modify the saved file. Remux must supply a concrete release ID, a known file size and a proxied media file. Leave proxy bypass off for these sources. Only download media you have permission to keep.
+
+Use **Account → Downloads** to see progress, speed and estimated time, cancel an unfinished job, or request a scan again. Closing the app leaves transfers running. The service handles one file at a time with up to eight active or waiting jobs. It reserves 10 GiB by default. A hidden partial file becomes visible to Jellyfin only when the transfer finishes. Movies go into title and year folders, episodes into series and season folders. A release suffix distinguishes versions. Existing files are never replaced. The worker requests a Jellyfin library scan after each save. If the library view is stale, use **Refresh libraries** once the scan finishes.
+
+The download endpoint requires the configured browser origin and both sign-ins. The worker holds session credentials in memory during a job and stores recent job status and title metadata in the `downloads_state` volume. Restarting the worker interrupts active and queued jobs. Select the release again to retry. Keep the stack on a trusted network or use HTTPS for all services.
+
 ## Using the app
+
+Search shows a grid of posters with the year, media type and source. Use the arrow keys or remote to move between results. Back from a title returns to the selected card.
 
 On a computer or phone, open your Jellybrid address in a browser and sign in. The desktop layout uses native scrolling, sideways swipes and shelf arrows. Phones use bottom navigation and a three-column grid. Browser playback can use the server's H.264/AAC HLS output through the locally hosted hls.js library. A server capable of converting the source is required for incompatible formats.
 
@@ -117,6 +133,7 @@ Use Node.js 24 and run `npm ci` and `npm run vendor` before local testing. The w
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Token consistency, color pairs, syntax, onboarding, libraries, TV navigation, playback controls, captions, favorites and progress in headless Edge. |
+| `npm run test:downloads` | Worker authentication, original-file transfers, scan requests, cancellation, incomplete files and overwrite protection using isolated test directories. |
 | `npm run test:layout` | Seven fixture layouts in Edge. Inspect the captures in `dist/design`. |
 | `node node_modules/playwright-core/cli.js install firefox` | Installs the Firefox binary for browser tests. |
 | `npm run test:browser` | With FFmpeg on PATH, plays a generated HLS clip and exercises the relay with two isolated browser sessions. |

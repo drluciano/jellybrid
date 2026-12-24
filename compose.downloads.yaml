@@ -1,0 +1,41 @@
+# Opt in with docker compose -f compose.yaml -f compose.downloads.yaml up -d --build --wait
+services:
+  jellybrid:
+    environment:
+      JELLYBRID_DOWNLOADS: "true"
+    depends_on:
+      downloads:
+        condition: service_healthy
+  downloads:
+    build:
+      context: .
+      target: downloads
+    restart: unless-stopped
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      JELLYBRID_ORIGIN: ${JELLYBRID_ORIGIN:?Set the browser origin}
+      JELLYFIN_URL: ${DOWNLOAD_JELLYFIN_URL:?Set the internal Jellyfin origin}
+      REMUX_URL: ${DOWNLOAD_REMUX_URL:?Set the internal Remux origin}
+      RESERVE_GIB: ${DOWNLOAD_RESERVE_GIB:-10}
+    volumes:
+      - downloads_state:/state
+      - type: bind
+        source: ${DOWNLOAD_MOVIES:?Set the movies directory}
+        target: /media/movies
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DOWNLOAD_TV:?Set the series directory}
+        target: /media/tv
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  downloads_state:

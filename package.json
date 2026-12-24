@@ -4,6 +4,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
+    "test:downloads": "node --test downloads.test.cjs",
     "vendor": "node vendor.cjs && node tokens.cjs",
     "test:layout": "node layout-test.cjs",
     "test:browser": "node browser-test.cjs",

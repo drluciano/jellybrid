@@ -114,6 +114,13 @@ async function run(){
   assert(after>moved&&after<start+150);
   console.log('PASS high frequency wheel events, total travel',after-start);
   await p.mouse.wheel(0,-120);await p.waitForTimeout(400);
+  await click(phone,'header [data-action=search]');await phone.fill('#find input','winter');
+  await click(phone,'#find button');await phone.waitForSelector('#results .cover:not(.pending) img');
+  await shot(phone,'search-phone');
+  assert.equal(await phone.evaluate(()=>getComputedStyle(document.querySelector('#results')).gridTemplateColumns.split(' ').length),2);
+  assert(await phone.locator('#results').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.equal(await phone.textContent('#results .resultSource'),'Local');
+  await click(phone,'header [data-action=home]');await phone.waitForSelector('#row1 .poster');
   await click(phone,'#row1 .viewAll');await phone.waitForSelector('#tiles .poster');await shot(phone,'phone-grid');
   assert.equal(await phone.evaluate(()=>columns()),3);await click(phone,'header [data-action=home]');
   await click(phone,'#row0 .poster');await phone.waitForSelector('.primaryPlay');await shot(phone,'mobile-detail');

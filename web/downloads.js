@@ -1,0 +1,141 @@
+'use strict';
+
+function downloadsEnabled(){return window.JELLYBRID_SERVERS.downloads===true&&useDisk()&&useStream()}
+function releaseId(source){
+ const path=/^\/remux\/([a-f0-9-]{32,36})(?:\/|$)/i.exec(source.Path||'');
+ return path&&path[1].replace(/-/g,'')
+}
+function downloadControl(){
+ if(!downloadsEnabled()||current.disk||!['Movie','Episode'].includes(current.Type))return '';
+ return '<button class="restart saveRelease" data-action="download"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download to library</button>'
+}
+// Keep a long-running client up to date after leaving the queue. No
+// background traffic on profiles that haven't started a transfer.
+let downloadTimer;
+const waitingForFiles=new Set();
+function followDownloads(jobs){
+ clearTimeout(downloadTimer);
+ const owner=jelly,profile=auth;
+ let running=false,refresh=false;
+ for(const j of jobs){
+  if(['queued','checking','downloading','indexing'].includes(j.status)){
+   waitingForFiles.add(j.id);running=true
+  }else if(waitingForFiles.delete(j.id)&&j.status==='saved')refresh=true
+ }
+ if(refresh){
+  for(const ms of [8000,45000])setTimeout(async()=>{
+   if(owner!==jelly||profile!==auth||!downloadsEnabled())return;
+   const shelves=rows;
+   for(const row of shelves.filter(r=>r.disk&&!r.loading)){
+    row.complete=false;
+    await load(row).catch(()=>{})
+   }
+   if(rows===shelves&&screen==='home')renderRows(true)
+  },ms)
+ }
+ if(running)downloadTimer=setTimeout(()=>{
+  if(owner===jelly&&profile===auth&&downloadsEnabled())downloadRequest({action:'list'}).catch(()=>{})
+ },30000)
+}
+async function downloadRequest(data){
+ const owner=jelly,profile=auth;
+ const signal=new AbortController(),timer=setTimeout(()=>signal.abort(),60000);
+ try{
+  const r=await fetch('/downloads',{method:'POST',redirect:'error',signal:signal.signal,
+   headers:{'Content-Type':'application/json','X-Jellyfin-Token':jelly.token,'X-Remux-Token':auth.token},body:JSON.stringify(data)});
+  const result=await r.json();
+  if(!r.ok)throw Error(result.error||'Unable to reach Downloads.');
+  if(owner===jelly&&profile===auth)followDownloads(result.jobs);
+  return result.jobs
+ }finally{clearTimeout(timer)}
+}
+function jobView(j){
+ const progress=j.total?Math.min(100,100*j.bytes/j.total):0;
+ const size=n=>n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
+ const stats=j.status==='downloading'?[Math.floor(progress)+'%',size(j.bytes)+' of '+size(j.total),
+  j.speed?size(j.speed)+'/s':'',j.speed?clock(Math.ceil((j.total-j.bytes)/j.speed))+' left':''].filter(Boolean).join(' · '):'';
+ const note=j.message||({checking:'Checking release…',queued:'Queued',indexing:'Updating Jellyfin…'})[j.status]||stats;
+ const cancel=['queued','checking','downloading'].includes(j.status);
+ const scan=j.status==='saved'&&!j.scanned;
+ return '<article class="downloadJob '+j.status+'"><strong>'+escapeHTML(j.title||'Checking release')+'</strong>'+
+  (j.quality?'<span>'+escapeHTML(j.quality)+'</span>':'')+
+  (stats?'<progress max="100" value="'+progress+'"></progress>':'')+
+  '<p>'+escapeHTML(note)+'</p>'+(cancel||scan?'<button data-job="'+j.id+'" data-op="'+(cancel?'cancel':'scan')+'">'+(cancel?'Cancel download':'Request scan')+'</button>':'')+'</article>'
+}
+function openDownloads(confirm){
+ if(!downloadsEnabled()||loading||$('#trackDialog'))return;
+ const trigger=$(confirm?'[data-action=download]':'[data-action=downloads]');
+ const overlay=document.createElement('div');
+ overlay.id='trackDialog';overlay.className='downloads';
+ overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="downloadsTitle"><div class="streamHeading"><h2 id="downloadsTitle">Downloads</h2><button aria-label="Close" data-close>'+icon('close')+'</button></div><div id="downloadBody"></div></section>';
+ app.appendChild(overlay);clearPointer();
+ const body=$('#downloadBody');
+ let timer,stamp=0;
+ function close(){
+  clearTimeout(timer);clearPointer();overlay.remove();focus(trigger)
+ }
+ function render(jobs){
+  const previous=document.activeElement.dataset.job,scroll=body.scrollTop;
+  body.innerHTML='<p class="downloadHint">Transfers run on your server, even when you close Jellybrid.</p>'+
+   (jobs.length?jobs.map(jobView).join(''):'<p>No downloads yet. Select a streaming release to save it.</p>')+
+   (jobs.some(j=>j.status==='saved')?'<button data-refresh>Refresh libraries</button>':'');
+  body.scrollTop=scroll;
+  if(previous)focus(body.querySelector('[data-job="'+previous+'"]')||overlay.querySelector('[data-close]'));
+  else if(!overlay.contains(document.activeElement))focus(overlay.querySelector('[data-close]'));
+  if(jobs.some(j=>['queued','checking','downloading','indexing'].includes(j.status)))timer=setTimeout(()=>update(),2000)
+ }
+ async function update(data={action:'list'}){
+  clearTimeout(timer);
+  const n=++stamp;
+  if(!overlay.isConnected)return;
+  if(data.action!=='list'||!body.children.length){
+   body.innerHTML=activity(data.action==='add'?'Adding to queue':'Checking downloads');focus(overlay.querySelector('[data-close]'))
+  }
+  try{
+   const jobs=await downloadRequest(data);
+   if(overlay.isConnected&&stamp===n)render(jobs)
+  }catch(err){
+   if(!overlay.isConnected||stamp!==n)return;
+   body.innerHTML='<p>'+escapeHTML(err.message)+'</p><button data-list>View downloads</button>';
+   focus(body.querySelector('button'))
+  }
+ }
+ let request;
+ overlay.onclick=e=>{
+  e.stopPropagation();
+  const b=e.target.closest('button');
+  if(e.target===overlay||b&&b.hasAttribute('data-close')){close();return}
+  if(!b)return;
+  if(b.hasAttribute('data-refresh')){close();home(true);return}
+  if(b.hasAttribute('data-list')){update();return}
+  if(b.hasAttribute('data-confirm')){update(request);return}
+  if(b.dataset.op==='scan'){update({action:'scan',id:b.dataset.job});return}
+  if(b.dataset.op==='cancel'){
+   clearTimeout(timer);stamp++;
+   request={action:'cancel',id:b.dataset.job};
+   body.innerHTML='<h3>Cancel this download?</h3><p>The unfinished file will be removed.</p><button data-list>Keep downloading</button><button class="danger" data-confirm>Cancel download</button>';
+   focus(body.querySelector('button'))
+  }
+ };
+ if(!confirm){update();return}
+ const s=info.sources[info.index],label=info.labels[info.index],release=releaseId(s);
+ if(!release){close();toast('This stream has no downloadable file. Choose a different release.');return}
+ request={action:'add',itemId:current.Id,releaseId:release};
+ const description=[label.quality,label.title,label.details,label.size].filter(Boolean).join(' · ');
+ const filename=(s.Path||'').split('/').slice(3).join('/');
+ body.innerHTML='<div class="eyebrow">'+(current.Type==='Movie'?'Movies':'TV shows')+'</div><h3>'+escapeHTML(caption(current))+'</h3>'+
+  '<div class="downloadRelease">'+escapeHTML(description)+(filename?'<small>'+escapeHTML(filename)+'</small>':'')+'</div>'+
+  '<p>Save the original file to your server and add it to Jellyfin. Existing files will be kept.</p>'+
+  '<button class="primaryPlay" data-confirm>Download to library</button><button data-close>Cancel</button>';
+ focus(body.querySelector('[data-confirm]'))
+}
+function downloadsKey(k,el){
+ const panel=$('#trackDialog'),buttons=Array.from(panel.querySelectorAll('button'));
+ if([461,27,8,37].includes(k)){panel.querySelector('[data-close]').click();return}
+ if(k===13&&buttons.includes(el)){el.click();return}
+ if(k===38||k===40||k===9){
+  const next=buttons[buttons.indexOf(el)+(k===38?-1:1)];
+  if(next)focusTrack(next);
+  else $('#downloadBody').scrollTop+=k===38?-140:140
+ }
+}

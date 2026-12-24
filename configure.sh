@@ -8,4 +8,6 @@ for value in "${JELLYFIN_URL:-}" "${REMUX_URL:-}"; do
     exit 1
   }
 done
-printf 'window.JELLYBRID_SERVERS={"jellyfin":"%s","remux":"%s"};\n' "${JELLYFIN_URL:-}" "${REMUX_URL:-}" > /usr/share/nginx/html/servers.js
+downloads=false
+if [ "${JELLYBRID_DOWNLOADS:-}" = true ]; then downloads=true; fi
+printf 'window.JELLYBRID_SERVERS={"jellyfin":"%s","remux":"%s","downloads":%s};\n' "${JELLYFIN_URL:-}" "${REMUX_URL:-}" "$downloads" > /usr/share/nginx/html/servers.js

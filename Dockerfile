@@ -11,6 +11,13 @@ COPY rooms.cjs ./
 USER node
 CMD ["node","rooms.cjs"]
 
+FROM node:24-alpine AS downloads
+WORKDIR /app
+COPY downloads.cjs ./
+RUN mkdir /state && chown node:node /state
+USER node
+CMD ["node","downloads.cjs"]
+
 FROM nginx:alpine AS frontend
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY web/ /usr/share/nginx/html/
