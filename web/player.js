@@ -100,18 +100,63 @@ function trackDetail(s){
  return [(s.Codec||'').toUpperCase(),({2:'Stereo',6:'5.1',8:'7.1'})[s.Channels],s.IsForced?'Forced':''].filter(Boolean).join('  ·  ')
 }
 function trackNumber(t,tracks){
- if(t.Type!=='Subtitle'||t.native)return '';
- const same=tracks.filter(s=>s.Type==='Subtitle'&&!s.native&&language(s.Language)===language(t.Language));
+ if(t.Type!=='Subtitle'||t.native||t.online)return '';
+ const same=tracks.filter(s=>s.Type==='Subtitle'&&!s.native&&!s.online&&language(s.Language)===language(t.Language));
  return same.length>1?' · Track '+(same.indexOf(t)+1):''
+}
+// Searches run only on request. Keep the media and session on Jellyfin.
+function onlineCaptionButton(p){
+ if(!p.item.disk||!useStream())return '';
+ const label=p.searchingSubs?'Looking for subtitles…':p.onlineTracks?'Search again':'Find online subtitles';
+ return '<button id="findSubs" aria-busy="'+!!p.searchingSubs+'">'+label+'<b>Remux</b></button>'+
+  (p.subtitleStatus?'<p role="status">'+escapeHTML(p.subtitleStatus)+'</p>':'')
+}
+function subtitleTracks(p){
+ return p.streams.filter(availableSub).concat(p.onlineTracks||[],tvCaptions(p))
+}
+async function findOnlineCaptions(p){
+ if(p.searchingSubs||!p.item.disk||!useStream())return;
+ p.searchingSubs=true;p.subtitleStatus='';
+ const button=$('#findSubs');
+ button.textContent='Looking for subtitles…';button.setAttribute('aria-busy','true');
+ try{
+  const other=versions.get(p.item);
+  const item=other&&other.other||await streamVersion(p.item);
+  if(player!==p)return;
+  if(!item||item.disk)throw Error('Remux could not match this local title.');
+  const listing=await titleSources(item);
+  if(player!==p)return;
+  const key=/\bJB-([a-f0-9]{12})\b/i.exec(p.source.Path||p.source.Name||'');
+  const exact=key&&listing.sources.find(s=>(releaseId(s)||'').toLowerCase().startsWith(key[1].toLowerCase()));
+  const english=s=>(s.MediaStreams||[]).filter(t=>t.Type==='Subtitle'&&t.IsExternal&&textSub(t)&&language(t.Language)==='eng'&&
+   /^\/Videos\/[a-f0-9-]+\/[a-f0-9-]+\/Subtitles\/\d+\/0\/Stream\.(?:vtt|srt)(?:\?|$)/i.test(t.DeliveryUrl||''));
+  const fallback=listing.sources.find(s=>english(s).length);
+  let source=exact||fallback||listing.sources[0];
+  if(source&&!english(source).length){
+   const result=await playbackInfo(item,{MediaSourceId:releaseId(source)||source.Id,IsPlayback:false,DeviceProfile:profile(),MaxStreamingBitrate:120000000}).catch(()=>null);
+   source=result&&(result.MediaSources||[]).find(s=>sameRelease(s,source)&&english(s).length)||fallback
+  }
+  if(player!==p)return;
+  const tracks=source?english(source).slice(0,6):[];
+  if(!tracks.length)throw Error('No English subtitles returned by Remux for this title.');
+  p.onlineTracks=tracks.map((t,i)=>({...t,Index:-10000-i,online:true,DisplayTitle:'English · Online '+(i+1)}));
+  p.subtitleStatus=exact&&sameRelease(exact,source)?'Matched the downloaded release.':'Matched the title. Check timing for this cut.'
+ }catch(err){p.subtitleStatus=err.message}
+ finally{
+  p.searchingSubs=false;
+  if(player===p&&p.menu==='subs'&&!$('#subtitleEditor')&&!p.failed){
+   menu(p,'subs');focusTrack($('#picker [data-track="-10000"]')||$('#findSubs'))
+  }
+ }
 }
 function menu(p,kind){
  clearPointer();
  const audio=kind==='sound',active=audio?p.audio:p.sub;
  p.menu=kind;controls();$('#cinema').classList.add('choosing');$('#hud').classList.add('menu');$('#'+kind).classList.add('chosen');
- const tracks=audio?p.streams.filter(t=>t.Type==='Audio'):p.streams.filter(availableSub).concat(tvCaptions(p));
+ const tracks=audio?p.streams.filter(t=>t.Type==='Audio'):subtitleTracks(p);
  if(!audio)tracks.unshift({Index:-1,Title:'Off'});
  const box=$('#picker');box.hidden=false;box.setAttribute('aria-label',audio?'Audio':'Subtitles');box.setAttribute('aria-modal','true');
- const tools=audio?'':'<button id="editStyle">Subtitle settings <b>›</b></button>'+
+ const tools=audio?'':onlineCaptionButton(p)+'<button id="editStyle">Subtitle settings <b>›</b></button>'+
   (p.cueIndex?'<button id="editTiming">Subtitle delay <b>'+delayLabel(p)+'</b></button>':'');
  box.innerHTML='<div class="streamHeading"><h2>'+(audio?'Audio':'Subtitles')+'</h2><button data-close aria-label="Close">'+icon('close')+'</button></div>'+tools+(!audio&&tracks.length===1?'<p>No captions delivered by '+(p.item.disk?'Jellyfin':'Remux')+' or the TV.</p>':'')+'<div id="optionsList">' +(tracks.map(s=>{
   const selected=active===s.Index;
@@ -172,7 +217,7 @@ function resolveTrack(source,previous,type,config,allowBurn=false){
   if(same)return same;
   if(matches.length)return matches.find(t=>t.Codec===previous.Codec&&t.Channels===previous.Channels&&!!t.IsForced===!!previous.IsForced)||matches[0]
  }
- return preferredTrack(list,config,subtitle,subtitle?source.DefaultSubtitleStreamIndex:source.DefaultAudioStreamIndex)
+ return preferredTrack(list,config,subtitle,subtitle?source.DefaultSubtitleStreamIndex:source.DefaultAudioStreamIndex,source.local)
 }
 function tvCaptions(p){
  return Array.from(p.video.textTracks).filter(t=>['subtitles','captions'].includes(t.kind)).map((t,i)=>({
@@ -199,16 +244,16 @@ function captionChoices(p,s){
 }
 async function readCaptions(p,s,request){
  const path=/\.(vtt|srt)(?:\?|$)/i.test(s.DeliveryUrl||'')?s.DeliveryUrl:'/Videos/'+p.item.Id+'/'+p.source.Id+'/Subtitles/'+s.Index+'/0/Stream.vtt';
- const timeout=setTimeout(()=>request.abort(),7000);
+ const timeout=setTimeout(()=>request.abort(),p.item.disk&&!s.online&&!s.IsExternal?20000:7000);
  try{
-  const res=await fetch(mediaUrl(path,p.item),{signal:request.signal});
+  const res=await fetch(mediaUrl(path,s.online?{disk:false}:p.item),{signal:request.signal,redirect:s.online?'error':'follow'});
   if(!res.ok)throw Error('Subtitle download failed');
   return parseCaptions(await res.text())
  }finally{clearTimeout(timeout)}
 }
 async function setCaption(p,s){
  if(p.captionRequest)p.captionRequest.abort();
- const previous=p.streams.concat(tvCaptions(p)).find(t=>t.Index===p.sub);
+ const previous=subtitleTracks(p).find(t=>t.Index===p.sub);
  p.desiredSub=s;
  if(!s){p.autoTV=false;clearSub(p);p.sub=-1;return}
  if(s.native){clearSub(p);s.native.mode='showing';p.sub=s.Index;return}
@@ -245,6 +290,24 @@ function trackUrl(item,source,sid,audio,burn=-1){
   q.set('AudioCodec','aac');q.set('SegmentContainer','ts');
   q.set('MediaSourceId',source.Id);q.set('PlaySessionId',sid);q.set('DeviceId',id)
  }
+ // A direct-playable Jellyfin file has no TranscodingUrl. When changing
+ // audio, supply a real video budget even if the preferred route is a remux.
+ // Without one Jellyfin's alternate H.264 rendition can be just 416x234.
+ if(item.disk&&!source.TranscodingUrl){
+  q.set('VideoBitrate','119360000');q.set('AudioBitrate','640000');
+  if(onTV&&burn<0){
+   const streams=source.MediaStreams||[];
+   const video=streams.find(t=>t.Type==='Video');
+   const sound=streams.find(t=>t.Type==='Audio'&&t.Index===audio);
+   const copyAudio=!!sound&&/^(aac|ac3|eac3)$/i.test(sound.Codec);
+   if(video&&/^(hevc|h264)$/i.test(video.Codec)){
+    q.set('VideoCodec',video.Codec.toLowerCase());q.set('AllowVideoStreamCopy','true')
+   }
+   q.set('AudioCodec',copyAudio?sound.Codec.toLowerCase():'aac');
+   q.set('AllowAudioStreamCopy',String(copyAudio));
+   if(!copyAudio)q.set('MaxAudioChannels','6')
+  }
+ }
  if(!onTV){
   q.set('VideoCodec','h264');q.set('AudioCodec','aac');q.set('MaxAudioChannels','2');
   const streams=source.MediaStreams||[];
@@ -276,7 +339,7 @@ async function chooseTrack(p,index){
  if(!audio){p.autoSubtitles=false;p.autoTV=false}
  if(index===(audio?p.audio:p.sub)&&!(index===-1&&!audio&&p.desiredSub))return;
  const a=audio?index:p.audio,sub=audio&&p.desiredSub?p.desiredSub.Index:audio?p.sub:index;
- const s=p.streams.filter(availableSub).concat(tvCaptions(p)).find(t=>t.Index===sub);
+ const s=subtitleTracks(p).find(t=>t.Index===sub);
  p.switching=true;$('#spinner').hidden=false;
  try{
   if(!audio&&!p.burn&&(!s||textSub(s)||s.native))await setCaption(p,s);
@@ -293,7 +356,7 @@ async function chooseTrack(p,index){
    const chosen=resolveTrack(source,requested,'Audio',info.config);
    if(requested&&(!chosen||language(chosen.Language)!==language(requested.Language)))throw Error('That audio language is unavailable on the returned stream.');
    const nextAudio=chosen&&chosen.Index;
-   const candidate=s&&resolveTrack(source,s,'Subtitle',info.config,burn);
+   const candidate=s&&s.online?s:s&&resolveTrack(source,s,'Subtitle',info.config,burn);
    const caption=candidate&&language(s.Language)===language(candidate.Language)?candidate:null;
    if(s&&!audio&&!caption)throw Error('That subtitle language is unavailable on the returned stream.');
    const nextBurn=!!caption&&!textSub(caption);
@@ -389,6 +452,7 @@ function wirePlayer(p){
   controls();
   const b=e.target.closest('button');
   if(p.counting)return;
+  if(p.menu==='subs'&&b&&b.id==='findSubs'){findOnlineCaptions(p);return}
   if(p.menu==='subs'&&b&&b.id==='editStyle'){openSubtitleSettings(p);return}
   if(p.menu==='subs'&&b&&b.id==='editTiming'){openSubtitleDelay(p);return}
   if(p.menu){if(b&&b.hasAttribute('data-track'))chooseTrack(p,Number(b.dataset.track));else closeMenu(p);return}

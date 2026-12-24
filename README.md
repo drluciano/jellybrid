@@ -57,6 +57,8 @@ docker compose -f compose.yaml -f compose.downloads.yaml up -d --build --wait
 
 Choose **Both** and sign in with a Jellyfin administrator and a Remux account allowed to download. On a movie or individual episode, select **Stream** if a local version exists, choose a release, then select **Download to library** and confirm its details. The worker requests the original file from Remux. Playback quality, subtitle appearance and audio selections do not modify the saved file. Remux must supply a concrete release ID, a known file size and a proxied media file. Leave proxy bypass off for these sources. Only download media you have permission to keep.
 
+When Remux offers a full English WebVTT track for the chosen release, the worker tries to save it beside the video as `.en.vtt` before the library scan. It skips forced and sparse tracks. A failed subtitle lookup leaves the video intact. Previously downloaded files stay as they are.
+
 Use **Account → Downloads** to see progress, speed and estimated time, cancel an unfinished job, or request a scan again. Closing the app leaves transfers running. The service handles one file at a time with up to eight active or waiting jobs. It reserves 10 GiB by default. A hidden partial file becomes visible to Jellyfin only when the transfer finishes. Movies go into title and year folders, episodes into series and season folders. A release suffix distinguishes versions. Existing files are never replaced. The worker requests a Jellyfin library scan after each save. If the library view is stale, use **Refresh libraries** once the scan finishes.
 
 Choose **Download next** on a waiting item to move it to the front of the queue. The active transfer keeps running and the remaining items keep their order. **Clear finished** asks for confirmation, then removes saved, failed and cancelled entries from your profile's history. Files on disk and unfinished jobs stay in place.
@@ -64,6 +66,8 @@ Choose **Download next** on a waiting item to move it to the front of the queue.
 The download endpoint requires a configured browser origin and both sign-ins. The worker holds session credentials in memory during a job and stores recent job status and title metadata in the `downloads_state` volume. Restarting the worker interrupts active and queued jobs. Select the release again to retry. Keep the stack on a trusted network or use HTTPS for all services.
 
 ## Using the app
+
+In **Both** mode, play a local movie or episode and open **Subtitles → Find online subtitles**. Jellybrid requests English text tracks from your configured Remux providers and keeps the local video playing through Jellyfin. This requires a matching catalog entry. Check the timing if the cut differs and use **Subtitle delay** to adjust it. Online selections apply to playback only.
 
 Search shows a grid of posters with the year, media type and source. Use the arrow keys or remote to move between results. Back from a title returns to the selected card.
 

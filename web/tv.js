@@ -433,7 +433,7 @@ function language(code){
  const key=String(code||'').trim().toLowerCase().split(/[-_]/)[0];
  return ({en:'eng',english:'eng',ru:'rus',russian:'rus',fr:'fra',fre:'fra',de:'deu',ger:'deu',es:'spa',it:'ita',ja:'jpn',pt:'por',ko:'kor',zh:'zho',chi:'zho',nl:'nld',dut:'nld'})[key]||key
 }
-function preferredTrack(list,config,subtitle,serverIndex){
+function preferredTrack(list,config,subtitle,serverIndex,local=false){
  const target=language(subtitle?config.SubtitleLanguagePreference:config.AudioLanguagePreference)||'eng';
  if(subtitle&&config.SubtitleMode==='None')return;
  function score(t){
@@ -441,7 +441,7 @@ function preferredTrack(list,config,subtitle,serverIndex){
   const lang=language(t.Language);
   const match=lang===target||((!lang||lang==='und')&&target==='eng'&&/\b(english|eng)\b/i.test(name));
   if(subtitle&&(!match||config.SubtitleMode==='OnlyForced'&&!t.IsForced))return -1;
-  return (match?100:0)+(/commentary|audio description/i.test(name)?0:40)+
+  return (match?100:0)+(local&&subtitle&&t.IsExternal&&textSub(t)&&!forcedCaption(t)?6:0)+(/commentary|audio description/i.test(name)?0:40)+
    ((subtitle?textSub(t):audioOK(t))?20:0)+(subtitle&&(t.IsForced||/forced/i.test(name))?0:10)+
    (/sdh|hearing impaired/i.test(name)||t.IsHearingImpaired?0:5)+(t.Index===serverIndex?2:0)+(t.IsDefault?1:0)
  }
@@ -629,7 +629,7 @@ function tracks(){
  const sub=all.filter(availableSub);
  const prior=info.previous;
  const preferred=prior&&prior.audio?resolveTrack(s,prior.audio,'Audio',info.config):preferredTrack(audio,info.config,false,s.DefaultAudioStreamIndex);
- const selected=prior&&prior.off?null:prior&&prior.subtitle?resolveTrack(s,prior.subtitle,'Subtitle',info.config,prior.burn):preferredTrack(automaticSubs(s),info.config,true,s.DefaultSubtitleStreamIndex);
+ const selected=prior&&prior.off?null:prior&&prior.subtitle?resolveTrack(s,prior.subtitle,'Subtitle',info.config,prior.burn):preferredTrack(automaticSubs(s),info.config,true,s.DefaultSubtitleStreamIndex,s.local);
  info.explicitSubtitle=!!(prior&&(prior.off||prior.burn));
  info.trackChoices={audio,sub:sub.length?[{Title:'Off',Index:-1},...sub]:[]};
  const row=(key,label,track)=>{
@@ -735,7 +735,7 @@ async function play(resume,retry=null){
   const chosen=resolveTrack(source,(s.MediaStreams||[]).find(t=>t.Type==='Audio'&&t.Index===audio),'Audio',info.config);
   const index=chosen&&chosen.Index;
   const captionsOff=retry?!selected&&!retry.autoTV:!!$('#sub')&&sub===-1&&info.explicitSubtitle;
-  const captionTrack=captionsOff||selected&&selected.native?null:resolveTrack(source,selected,'Subtitle',info.config,manualBurn);
+  const captionTrack=captionsOff||selected&&selected.native?null:selected&&selected.online?selected:resolveTrack(source,selected,'Subtitle',info.config,manualBurn);
   const burn=!!captionTrack&&!textSub(captionTrack);
   const audioTracks=streams.filter(t=>t.Type==='Audio');
   const needsSelection=audioTracks.some(t=>t.Index!==index&&(t===audioTracks[0]||t.IsDefault))||audioTracks.some(t=>t.Index===index&&!audioOK(t));
@@ -756,7 +756,7 @@ async function play(resume,retry=null){
   p.autoTV=!captionsOff&&!captionTrack;p.desiredSub=captionTrack;
   p.autoSubtitles=!info.explicitSubtitle&&info.config.SubtitleMode!=='OnlyForced';
   wirePlayer(p);
-  if(retry){p.delays=retry.delays;p.autoSubtitles=retry.autoSubtitles;if(selected&&selected.native)p.restoreNative=selected.Language}
+  if(retry){p.onlineTracks=retry.onlineTracks;p.delays=retry.delays;p.autoSubtitles=retry.autoSubtitles;if(selected&&selected.native)p.restoreNative=selected.Language}
   offerEpisodes(p);syncPlayback(p);
   if(onTV&&videoFormat(source).hdr&&burn)toast('Burned-in subtitles use SDR. Select a text track or Off to restore original video.');
   else if(!captionsOff&&!captionTrack&&onTV&&videoFormat(source).hdr&&preferredTrack(streams.filter(availableSub),info.config,true,source.DefaultSubtitleStreamIndex))toast('Keeping HDR. Only burn-in subtitles matched your preference.');

@@ -117,11 +117,65 @@ function createWorker(options){
   requireValue(idOf(profile?.Id)&&!profile.Policy?.IsDisabled&&profile.Policy?.EnableContentDownloading!==false,'Downloads are disabled for this Remux account.',403);
   return {owner:idOf(user.Id)+':'+idOf(profile.Id),uid:profile.Id,jf,rm}
  }
+ function exactSource(listing,releaseId){
+  return (listing.MediaSources||[]).find(s=>idOf(/^\/remux\/([^/]+)/i.exec(s.Path||'')?.[1])===releaseId)
+ }
+ // Fetch only text already offered by Remux for this exact release. A
+ // missing subtitle must never fail, retry or replace the media transfer.
+ async function saveEnglish(source,item,session,dir,stem,releaseId){
+  const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(15000)]);
+  const english=s=>(s?.MediaStreams||[]).filter(t=>t.Type==='Subtitle'&&t.IsExternal&&
+   /^(en|eng|en-US)$/i.test(t.Language)&&!t.IsForced&&!/forced|signs only/i.test([t.Title,t.DisplayTitle].join(' '))&&
+   /^\/Videos\/[a-f0-9-]+\/[a-f0-9-]+\/Subtitles\/\d+\/0\/Stream\.vtt(?:\?|$)/i.test(t.DeliveryUrl||''));
+  let tracks=english(source);
+  if(!tracks.length){
+   // The initial listing can contain only filename guesses. Ask for the
+   // selected release once more after the transfer, without opening playback.
+   const listing=await api(remux,'/Items/'+idOf(item.Id)+'/PlaybackInfo?UserId='+session.uid+'&MediaSourceId='+releaseId,session.rm,{
+    UserId:session.uid,MediaSourceId:releaseId,IsPlayback:false,MaxStreamingBitrate:120000000,
+    EnableDirectPlay:true,EnableDirectStream:true,EnableTranscoding:true
+   },signal);
+   tracks=english(exactSource(listing,releaseId))
+  }
+  for(const t of tracks.slice(0,6)){
+   if(signal.aborted)break;
+   const route=t.DeliveryUrl.split('?')[0],parts=route.split('/');
+   if(idOf(parts[2])!==idOf(item.Id)||![releaseId,idOf(item.Id)].includes(idOf(parts[3]))||Number(parts[5])!==t.Index)continue;
+   let data;
+   try{
+    const response=await fetch(remux+route,{signal,redirect:'error',headers:{
+     Authorization:'MediaBrowser Client="Jellybrid Downloads", Device="Jellybrid", DeviceId="jellybrid-downloads", Version="1.0", Token="'+session.rm+'"'}});
+    const limit=4*1024*1024;
+    if(!response.ok||Number(response.headers.get('content-length'))>limit){await response.body?.cancel();continue}
+    const chunks=[];let bytes=0;
+    for await(const chunk of response.body){
+     bytes+=chunk.length;if(bytes>limit)break;chunks.push(chunk)
+    }
+    if(bytes>limit)continue;
+    data=Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/,'');
+    if(!/^WEBVTT(?:\s|$)/.test(data)||data.includes('\0'))continue;
+    const times=[...data.matchAll(/^(?:(\d+):)?([0-5]\d):([0-5]\d)\.\d{3}\s+-->\s+(?:\d+:)?[0-5]\d:[0-5]\d\.\d{3}/gm)];
+    const last=times.at(-1);
+    if(!last)continue;
+    const span=Number(last[1]||0)*3600+Number(last[2])*60+Number(last[3]);
+    const runtime=(item.RunTimeTicks||source.RunTimeTicks||0)/1e7;
+    if(times.length<Math.max(2,Math.max(runtime,span)/30)||runtime>600&&(span<runtime*.75||span>runtime+90))continue
+   }catch(_){continue}
+   const tmp=path.join(dir,'.jellybrid-'+randomUUID()+'.part');
+   const file=await fs.promises.open(tmp,'wx',0o644);
+   try{
+    try{await file.writeFile(data)}finally{await file.close()}
+    await fs.promises.link(tmp,path.join(dir,stem+'.en.vtt'));
+    return true
+   }finally{await fs.promises.unlink(tmp)}
+  }
+  return false
+ }
  async function notify(job,jf){
   try{
    // A single-path notification can be ignored for a brand new directory.
    await api(jellyfin,'/Library/Refresh',jf,{});
-   job.message='Saved. Jellyfin library scan requested.';job.scanned=true
+   job.message=(job.english?'Saved with English subtitles. ':'Saved. ')+'Jellyfin library scan requested.';job.scanned=true
   }catch(_){job.message='Saved. Request a library scan.';job.scanned=false}
   job.status='saved'
  }
@@ -134,7 +188,7 @@ function createWorker(options){
   const listing=await api(remux,itemRoute+'/PlaybackInfo?UserId='+uid,rm,{
    UserId:uid,IsPlayback:false,MaxStreamingBitrate:120000000,EnableDirectPlay:true,EnableDirectStream:true,EnableTranscoding:true
   },signal);
-  const source=(listing.MediaSources||[]).find(s=>idOf(/^\/remux\/([^/]+)/i.exec(s.Path||'')?.[1])===job.releaseId);
+  const source=exactSource(listing,job.releaseId);
   requireValue(source&&source.Id&&!source.local&&!/^DAS (Movies|TV)$/i.test(source.Remux?.ProviderInfo?.source||source.Remux?.ProviderInfo?.Source||''),'This exact release is no longer available. Pick another stream.');
   const {root,parts,stem,title,quality}=describe(item,source,job.releaseId);
   Object.assign(job,{root,title,quality});
@@ -191,7 +245,8 @@ function createWorker(options){
    // Hard-link only a completed file on this filesystem. EEXIST is a
    // conflict, never permission to replace an existing movie or episode.
    fs.linkSync(tmp,path.join(dir,name));
-   job.status='indexing';save()
+   job.status='indexing';save();
+   job.english=await saveEnglish(source,item,session,dir,stem,job.releaseId).catch(()=>false)
   }finally{
    await file.close();fs.rmSync(tmp,{force:true})
   }

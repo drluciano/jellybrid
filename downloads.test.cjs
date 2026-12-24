@@ -34,8 +34,13 @@ async function fixture(t,opts={}){
   if(u.pathname==='/Users/Me')return res.end(JSON.stringify({Id:opts.profile||'4'.repeat(32),Policy:{EnableContentDownloading:true}}));
   if(u.pathname==='/Items/'+itemId)return res.end(JSON.stringify({Id:itemId,Name:opts.name||'Winter Tide',Type:opts.tv?'Episode':'Movie',SeriesName:'Long Road',ProductionYear:2026,ParentIndexNumber:2,IndexNumber:4}));
   if(u.pathname.endsWith('PlaybackInfo'))return res.end(JSON.stringify({PlaySessionId:'test-session',MediaSources:[
-   ...(opts.releases||[opts.changed?itemId:releaseId]).map(id=>({Id:itemId,Name:'4K UHD',Path:'/remux/'+id+'/Winter Tide',Container:'mkv'}))
+   ...(opts.releases||[opts.changed?itemId:releaseId]).map(id=>({Id:itemId,Name:'4K UHD',Path:'/remux/'+id+'/Winter Tide',Container:'mkv',MediaStreams:(u.searchParams.get('MediaSourceId')===releaseId?opts.laterTracks:opts.tracks)||[]}))
   ]}));
+  if(u.pathname.includes('/Subtitles/')){
+   assert.equal(u.pathname,'/Videos/'+itemId+'/'+releaseId+'/Subtitles/9/0/Stream.vtt');
+   assert.equal(u.search,'');
+   return res.end(opts.caption)
+  }
   assert.equal(u.pathname,'/Items/'+itemId+'/Download');
   assert((opts.releases||[releaseId]).includes(u.searchParams.get('MediaSourceId')));
   assert.equal(u.searchParams.get('PlaySessionId'),'test-session');
@@ -132,3 +137,20 @@ test('retries a failed scan without downloading again',async t=>{
  const j=await f.waitFor('saved');assert.equal(j.scanned,false);opts.noScan=false;
  assert.equal((await f.send('scan',{id:j.id})).jobs[0].scanned,true);assert.equal(f.requests.length,1)
 })
+
+for(const scenario of ['save beside the video','appear after transfer','fail independently of the video','reject mismatched release'])test('exact-release captions '+scenario,async t=>{
+ const valid=scenario.startsWith('save')||scenario.startsWith('appear');
+ const url='/Videos/'+itemId+'/'+releaseId+'/Subtitles/9/0/Stream.vtt?api_key=discard';
+ const track={Type:'Subtitle',Language:'eng',IsExternal:true,Index:9,Codec:'webvtt',DeliveryUrl:url};
+ const tracks=[{...track,Language:'ita',DeliveryUrl:url.replace('/9/','/8/')},{...track,DeliveryUrl:'https://invalid.test/'+url},track];
+ const caption=valid?'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\n\n00:00:03.000 --> 00:00:04.000\nTwo\n':'not captions';
+ const options=scenario.startsWith('appear')?{laterTracks:tracks}:scenario.startsWith('reject')?
+  {tracks:[{...track,DeliveryUrl:url.replace(releaseId,'3'.repeat(32))}]}:{tracks};
+ const {add,waitFor,roots,updates}=await fixture(t,{...options,caption});
+ await add();const job=await waitFor('saved');
+ const stem=path.join(roots.movies,'Winter Tide (2026)','Winter Tide (2026) - 2160p JB-222222222222');
+ assert.equal(job.english,valid);assert.equal(fs.existsSync(stem+'.en.vtt'),valid);
+ if(valid)assert.equal(fs.readFileSync(stem+'.en.vtt','utf8'),caption);
+ assert.deepEqual(fs.readFileSync(stem+'.mkv'),fakeVideo);
+ assert.deepEqual(updates,[{}])
+});

@@ -138,7 +138,7 @@ function openSubtitleSettings(p){
   '<button data-pref="'+key+'"><span>'+styleLabels[key]+'</span><b data-step="-1" aria-hidden="true">‹</b><strong aria-live="polite"></strong><b data-step="1" aria-hidden="true">›</b></button>'
  ).join('');
  const hint=p&&p.burn?'These subtitles are part of the video. Settings apply to text tracks.':
-  p&&p.sub<=-2?'The TV controls this track. Settings apply to text tracks.':onTV?'Saved for your profile on this TV.':'Saved for your profile in this browser.';
+  p&&p.desiredSub&&p.desiredSub.native?'The TV controls this track. Settings apply to text tracks.':onTV?'Saved for your profile on this TV.':'Saved for your profile in this browser.';
  const panel=editorPanel(p,'appearance','Subtitle settings',
   '<div id="sampleStage"><div id="sampleText">Look at those stars.</div></div>'+
   '<div class="stylePanel"><div class="eyebrow">Captions</div><h2>Subtitle settings</h2>'+

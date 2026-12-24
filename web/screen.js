@@ -193,13 +193,45 @@ function detachHls(p){
  p.mediaChange=(p.mediaChange||0)+1;
  if(p.hls){p.hls.destroy();p.hls=null}
 }
+// Jellyfin can advertise HEVC and a converted AVC fallback at the same
+// resolution. Give webOS the HEVC media playlist when it is available.
+function localHevcVariant(master,body){
+ const lines=body.split(/\r?\n/).map(l=>l.trim());
+ let hevc=false;
+ for(const line of lines){
+  if(line.startsWith('#EXT-X-STREAM-INF:')){hevc=/CODECS="[^"]*\b(?:hvc1|hev1)\b/i.test(line);continue}
+  if(!line||line.startsWith('#'))continue;
+  if(hevc){
+   const candidate=new URL(line,master);
+   if(candidate.origin===jellyHost&&!candidate.username&&!candidate.password&&
+    candidate.searchParams.get('AllowVideoStreamCopy')!=='false'&&/^(hevc|copy)$/i.test(candidate.searchParams.get('VideoCodec'))){
+    return mediaUrl(candidate.href,{disk:true})
+   }
+  }
+  hevc=false
+ }
+}
+async function localHevcPlaylist(url){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+ try{
+  const res=await fetch(url,{signal:controller.signal,redirect:'error'});
+  if(res.ok)return localHevcVariant(url,await res.text())
+ }finally{clearTimeout(timer)}
+}
 async function attachVideo(p,url,hls,autoplay=true){
  detachHls(p);
- if(onTV&&hls){
-  const codec=new URL(url).searchParams.get('VideoCodec');
-  p.videoRoute=codec==='copy'?'HLS · Video copy':p.burn?'HLS · Subtitle burn-in':codec?'HLS · Video conversion':'HLS'
- }
  const v=p.video,stamp=p.mediaChange;
+ if(onTV&&hls){
+  const params=new URL(url).searchParams,codec=params.get('VideoCodec');
+  p.videoRoute=codec==='copy'?'HLS · Video copy':p.burn?'HLS · Subtitle burn-in':'HLS';
+  if(p.item.disk&&!p.burn&&videoFormat(p.source).hevc&&params.get('AllowVideoStreamCopy')!=='false'&&
+     /master\.m3u8$/i.test(new URL(url).pathname)){
+   const original=await localHevcPlaylist(url).catch(()=>null);
+   if(player!==p||stamp!==p.mediaChange)return;
+   if(original){url=original;p.videoRoute='HLS · HEVC'}
+   else toast('Original HEVC playlist unavailable. Using Jellyfin’s playback options.')
+  }
+ }
  v.autoplay=autoplay;
  if(hls&&!onTV&&!v.canPlayType('application/vnd.apple.mpegurl')){
   try{

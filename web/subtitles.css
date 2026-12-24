@@ -11,10 +11,13 @@
 #cinema.showControls:not(.timing) #captions{bottom:27%}
 #cinema.showControls[data-position="Top"]:not(.timing) #captions{top:21%;bottom:auto}
 #cinema.appearance #hud,#cinema.appearance #captions,#cinema.timing #hud{visibility:hidden}
-#picker #editStyle,#picker #editTiming{justify-content:space-between;color:var(--mint);background:var(--jb-bg-control);margin-bottom:.35rem}
+#picker:not([hidden]){display:flex;flex-direction:column;overflow:auto}
+#picker>button,#picker>.streamHeading,#picker>p{flex:none}
+#picker #findSubs~#optionsList{min-height:4rem}
+#picker #findSubs,#picker #editStyle,#picker #editTiming{justify-content:space-between;color:var(--mint);background:var(--jb-bg-control);margin-bottom:.35rem}
 #picker #editStyle b{font-size:1.4rem;line-height:.75}
 #picker #editStyle~#optionsList{max-height:35vh;margin-top:.45rem}
-#picker #editStyle~p{padding:.3rem .55rem}
+#picker #editStyle~p,#picker #findSubs~p{padding:.3rem .55rem;margin:0}
 #subtitleEditor{
  position:fixed;top:0;bottom:0;left:0;right:0;z-index:8;user-select:none;
  font-variant-numeric:tabular-nums;animation:appear .16s ease

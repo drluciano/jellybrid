@@ -100,9 +100,14 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    if(checkLibrary){
     const data=r.request().postDataJSON();
     sourceRequests.push(url.port);
+    if(!disk&&data.IsPlayback===false)for(let i=42;i<48;i++)json.MediaSources[0].MediaStreams.push({Type:'Subtitle',Language:'eng',Codec:'webvtt',Index:i,IsExternal:true,DeliveryUrl:'/Videos/1111/2222/Subtitles/'+i+'/0/Stream.vtt'});
     if(disk){
      const local={...json.MediaSources[0],Id:localId,Name:'On disk',Path:'/media/tv/example.mkv',MediaStreams:[{Type:'Audio',Index:1,Language:'eng',Codec:'aac'}]};
      if(path.includes('/diskmovie/')){
+      if(data.AudioStreamIndex!=null){
+       local.MediaStreams=[{Type:'Video',Index:0,Codec:'hevc',Width:3840,Height:2160,VideoRangeType:'HDR10'},{Type:'Audio',Index:1,Codec:'ac3',Language:'eng'},{Type:'Audio',Index:2,Codec:'eac3',Language:'ita',IsDefault:true}];
+       json.MediaSources=[local];return r.fulfill({headers,json})
+      }
       local.SupportsDirectPlay=false;local.MediaStreams[0].Codec='dts';
       local.TranscodingUrl='/Videos/diskmovie/master.m3u8?VideoCodec=h264&AudioCodec=aac&ApiKey=old&AudioStreamIndex=1'
      }
@@ -137,6 +142,10 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
    }
   }
   if(noSources&&json.MediaSources)json.MediaSources=[];
+  if(disk&&path.endsWith('/master.m3u8')){
+   assert.equal(url.searchParams.get('VideoCodec'),'hevc');assert.equal(url.searchParams.get('VideoBitrate'),'119360000');
+   return r.fulfill({headers,contentType:'application/vnd.apple.mpegurl',body:'#EXTM3U\n#EXT-X-STREAM-INF:CODECS="avc1.42,mp4a"\nmain.m3u8?VideoCodec=h264\n#EXT-X-STREAM-INF:CODECS="hvc1.2.4.L153.B0,ac-3"\nmain.m3u8?VideoCodec=hevc&AudioStreamIndex=1'})
+  }
   if(path.endsWith('/Stream.vtt'))return r.fulfill({headers,contentType:'text/vtt',body:path.includes('/partial/')?partialText:fullText});
   if(path.endsWith('/stream')||path.endsWith('/fixture.mp4')){
    if(path.endsWith('/stream'))progress=url.searchParams.get('Static')==='true';
@@ -154,7 +163,7 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
   const descriptor=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');
   Object.defineProperty(HTMLMediaElement.prototype,'src',{...descriptor,set(value){
    this.dataset.request=value;
-   descriptor.set.call(this,value.replace('/master.m3u8','/fixture.mp4'))
+   descriptor.set.call(this,value.replace(/\/(?:main|master)\.m3u8/,'/fixture.mp4'))
   }})
  });
  await p.goto('http://test.local/');
@@ -597,6 +606,20 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  await p.click('header [data-action=home]');await p.waitForSelector('#row1 .poster:focus');await key('ArrowUp');await focused('#row0 .poster');await key('Enter');
  await p.waitForSelector('#source.diskFile');
  assert.equal(await p.evaluate(()=>current.Id),'diskmovie');
+ assert.deepEqual(await p.evaluate(()=>{
+  const media={Id:'test',local:true,MediaStreams:[{Type:'Video',Codec:'hevc',Width:3840,VideoRangeType:'HDR10'},
+   {Type:'Audio',Codec:'ac3',Language:'eng',Index:1},{Type:'Audio',Codec:'truehd',Language:'eng',Index:2}]};
+  const direct=new URL(trackUrl(current,media,'test',1)),convert=new URL(trackUrl(current,media,'test',2));
+  const variant=localHevcVariant(direct.href,'#EXTM3U\n#EXT-X-STREAM-INF:CODECS="avc1.42,mp4a"\nmain.m3u8?VideoCodec=h264\n#EXT-X-STREAM-INF:CODECS="hvc1.2.4.L153.B0,ac-3"\nmain.m3u8?VideoCodec=hevc&AudioStreamIndex=1');
+  const invalid=localHevcVariant(direct.href,'#EXTM3U\n#EXT-X-STREAM-INF:CODECS="hvc1.2"\nhttps://invalid.test/main.m3u8?VideoCodec=hevc');
+  const audio=q=>[q.get('VideoCodec'),q.get('VideoBitrate'),q.get('AudioCodec'),q.get('AudioStreamIndex')];
+  return [audio(direct.searchParams),audio(convert.searchParams),new URL(variant).searchParams.get('ApiKey'),!invalid]
+ }),[['hevc','119360000','ac3','1'],['hevc','119360000','aac','2'],'jf-token',true]);
+ assert.equal(await p.evaluate(()=>preferredTrack([
+  {Type:'Subtitle',Codec:'subrip',Index:3,Language:'eng',IsDefault:true},
+  {Type:'Subtitle',Codec:'webvtt',Index:4,Language:'eng',IsExternal:true}
+ ],{},true,3,true).Index),4);
+ console.log('PASS: local 4K HEVC playlist, video budget, English AC3, TrueHD audio conversion and external subtitle preference');
  await p.evaluate(()=>window.JELLYBRID_SERVERS.downloads=true);
  assert.equal(await p.locator('.saveRelease').count(),0);
  await p.screenshot({path:'dist/source-local.png'});
@@ -635,9 +658,18 @@ const names=['My Movies','My Shows','Trending Movies','Trending Shows','New Movi
  if(fs.existsSync('dist/clip.mp4')){
   await key('Enter');await p.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
   const hls=new URL(await p.locator('video').getAttribute('data-request'));
-  assert.equal(hls.port,'8096');assert.equal(hls.pathname,'/Videos/diskmovie/master.m3u8');
+  assert.equal(hls.port,'8096');assert.equal(hls.pathname,'/videos/diskmovie/main.m3u8');assert.equal(hls.searchParams.get('VideoCodec'),'hevc');
   assert.deepEqual(hls.searchParams.getAll('ApiKey'),['jf-token']);assert(!hls.searchParams.has('api_key'));
-  await key('Escape');await p.waitForSelector('#source.diskFile')
+  await p.click('#subs');await p.click('#findSubs');await p.waitForSelector('[data-track="-10000"]');
+  assert.equal(await p.locator('#picker [data-track]').count(),7);
+  await key('ArrowDown');await focused('[data-track="-10001"]');await key('ArrowUp');
+  await key('Enter');await p.waitForSelector('#captions:visible');
+  assert(await p.evaluate(()=>player.item.disk&&player.desiredSub.online&&player.video.dataset.request.includes(':8096/')));
+  assert(network.some(x=>x.port==='8097'&&x.path.endsWith('/42/0/Stream.vtt')&&!x.wrong));
+  await p.click('#subs');await p.waitForSelector('#editTiming');
+  assert(await p.evaluate(()=>$('#optionsList').clientHeight>40&&$('#picker').scrollHeight<=$('#picker').clientHeight+1));
+  await key('Escape');await key('Escape');await p.waitForSelector('#source.diskFile');
+  console.log('PASS: local playback stays on Jellyfin while six online subtitle choices use Remux and remain keyboard accessible')
  }
  await p.evaluate(()=>openCard({...current,Id:'movie',disk:false,UserData:{PlaybackPositionTicks:32e7}}));
  await p.waitForSelector('[data-action="version:stream"][aria-pressed=true]');assert.equal(await p.textContent('.primaryPlay'),'Resume');
